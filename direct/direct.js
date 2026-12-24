@@ -43,7 +43,7 @@ vec4 carreau(vec2 m){
       vec2 p=m*1.5+h(id)*40.; vec2 w=vec2(fbm(p*1.3),fbm(p*1.3+7.)); float v=abs(fbm(p*1.1+w*2.4)-.5),fin=abs(fbm(p*2.7+w*3.)-.5); joint=.0008; var=.02;
       c=mix(A,B,.5*pow(smoothstep(.05,.0,v),1.6)*smoothstep(.3,.7,w.x)+.22*smoothstep(.014,.0,fin)*smoothstep(.4,.7,w.y)+.13*smoothstep(.3,.75,fbm(p*1.7+w)));
     }
-    if(motif==5)biseau=.0015; if(motif==6){float v=fbm(m*26.+h(id)*30.); var=.2;joint=.0016;biseau=.006;onde=1.6;c=mix(A,B,.75*h(id+3.)*v+.25*smoothstep(.5,.8,v))*(.92+.22*smoothstep(.0,.012,d)*fbm(m*9.+h(id)*50.)); c+=.05*smoothstep(.004,.001,d);}      // zellige : émail inégal, usé au bord
+    if(motif==5)biseau=.0015; if(motif==6){float v=fbm(m*26.+h(id)*30.); var=.2;joint=.0016;biseau=.006;onde=.9;c=mix(A,B,.75*h(id+3.)*v+.25*smoothstep(.5,.8,v))*(.92+.22*smoothstep(.0,.012,d)*fbm(m*9.+h(id)*50.)); c+=.05*smoothstep(.004,.001,d);}      // zellige : émail inégal, usé au bord
     if(motif==0){vec2 p=m+h(id)*20.; var=.1; c*=.80+.34*fbm(p*6.)+.10*fbm(p*40.); c=mix(c,c*vec3(1.08,1.12,1.18),smoothstep(.5,.75,fbm(p*3.+9.))); c*=1.-.14*smoothstep(.72,.85,n(p*260.)); }      // terre cuite : cuisson inégale, grains
   }
   float fin=min(1.,joint/(px*.6)); joint=max(joint,px*.6);                             // un joint plus fin qu'un pixel pâlit au lieu de se couper en pointillés
@@ -61,9 +61,15 @@ vec4 etage(sampler2D s,float n,float i,vec2 q){float b=.6*n/float(textureSize(s,
 vec3 ecran(vec3 c){return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
 float rasant(vec2 q){float y=max((q.y-.2222)*.5625,.01),c=y/sqrt(y*y+1.2222+(q.x-.5)*(q.x-.5));return .04+.96*pow(1.-c,5.);}      // plus on regarde de biais, plus un sol fait miroir (Fresnel)
 float miroir(){return .10+.62*smoothstep(.35,1.1,brillant);}
-float appuiFixe(float x){                                                              // où ce qui se reflète touche le sol : le mur, puis chaque pied de meuble (relevés sur la photo)
-  float P[5]=float[5](.6140,.7580,.8537,.9050,.9521),Y[5]=float[5](.5716,.6074,.5864,.6259,.5963),y=max((930.-.1997*x*2560.),(700.+.0866*(x*2560.-1152.)))/1440.;
-  if(x<P[0])return mix(y,Y[0],smoothstep(P[0]-.05,P[0]-.004,x)); for(int i=0;i<4;i++)if(x<P[i+1])return mix(Y[i],Y[i+1],(x-P[i])/(P[i+1]-P[i])); return mix(Y[4],y,smoothstep(P[4]+.005,P[4]+.045,x));
+float mur(float x){return max((930.-.1997*x*2560.),(700.+.0866*(x*2560.-1152.)))/1440.;}      // le pied des murs, relevé sur la photo
+float meuble(float x){                                                                 // et chaque pied de meuble, relié au suivant
+  float P[5]=float[5](.6140,.7580,.8537,.9050,.9521),Y[5]=float[5](.5716,.6074,.5864,.6259,.5963);
+  if(x<P[0])return Y[0]; for(int i=0;i<4;i++)if(x<P[i+1])return mix(Y[i],Y[i+1],(x-P[i])/(P[i+1]-P[i])); return Y[4];
+}
+vec3 reflet(vec2 z,vec2 v,float net){                                                  // miroir : chaque chose retournée autour de son propre appui au sol, d'abord le mur, puis les meubles devant lui
+  float y=v.y-mur(z.x),x=clamp(v.x,.002,.56); vec3 r=lin(textureLod(vide,vec2(x,clamp(mur(x)-y,.002,.998)),mix(6.5,1.6+max(y,0.)*9.,net)).rgb); y=v.y-meuble(z.x);
+  if(z.x>.57&&y>0.){vec2 w=vec2(min(v.x,.998),clamp(meuble(z.x)-y,.002,.998)),b=smoothstep(vec2(.614,.398),vec2(.622,.408),w)*smoothstep(vec2(.806,.474),vec2(.798,.464),w); vec3 k=textureLod(vide,w,mix(6.5,1.2+y*9.,net)).rgb;r=mix(r,lin(k),max(b.x*b.y,smoothstep(.025,.06,k.r-k.b)));}      // le bois et le tissu sont chauds, le mur est gris ; b : le coussin, blanchi par le soleil
+  return r;
 }
 vec3 doux(vec3 c){return mix(c,.55+.45*(1.-exp(-(c-.55)/.45)),step(.55,c));}          // une forte lumière s'arrondit vers le blanc au lieu de se couper
 
@@ -83,13 +89,13 @@ void main(){
     vec2 dx=dFdx(q),dy=dFdy(q),W=plan(q); px=min(length(dFdx(W)),length(dFdy(W))); vec3 s=vec3(0); float R=0.;
     for(int i=0;i<4;i++)for(int j=0;j<6;j++){
       vec2 z=q+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5); vec4 c=carreau(plan(z)); vec2 v=z+penche*vec2(.012,.016); s+=lin(clamp(c.rgb,0.,1.));      // chaque carreau est posé un peu de travers : le reflet se casse d'un carreau à l'autre
-      float y=appuiFixe(z.x),loin=max(v.y-y,0.),net=smoothstep(.45,1.,brillant); vec3 r=lin(textureLod(vide,vec2(clamp(v.x,.002,.998),clamp(2.*y-v.y,.002,.998)),mix(6.5,1.6+loin*9.,net)).rgb);      // miroir : l'objet retourné autour de son appui au sol
+      float net=smoothstep(.45,1.,brillant); vec3 r=reflet(z,v,net);
       float mat=texture(sol,vec2(.5+clamp(v.x,.002,.998)*.5,(2.+clamp(v.y,.002,.996)*.5)/2.5)).g,f=rasant(z)*miroir(); vec3 fort=r*(1.+2.2*smoothstep(.72,.95,lum(r)));      // la fenêtre est bien plus lumineuse que le blanc de l'écran
       R+=(.12+.88*c.a)*mix(mat*mat*.42*brillant+lum(fort)*f*.5,lum(fort)*f,net);
     }
     o=vec4(ecran(s/24.),sqrt(min(R/48.,1.))); return;
   }
-  p=texture(vide,q).rgb; float m=etage(sol,2.5,1.,q).g;
+  p=texture(vide,q).rgb; p.g=max(p.g,(p.r+p.b)*.4975); p.b=min(p.b,max(p.r,p.g)*1.006); float m=etage(sol,2.5,1.,q).g;
   vec4 qui=vec4(0); float passe=1.,douce=1.;                                           // personne : tout le soleil passe
   if(avec){qui=vec4(etage(t,4.,0.,q).rgb,etage(t,4.,1.,q).g); passe=etage(t,4.,2.,q).g; douce=etage(t,4.,3.,q).g*1.2;
     float pied=0.; if(m>.002)for(int i=1;i<5;i++)pied+=etage(t,4.,1.,q-vec2(.0012*float(i),.0032*float(i))).g*(1.25-.25*float(i)); pied*=smoothstep(.055,.015,abs(appui.x+appui.y*q.x-q.y)); douce*=1.-.32*pied; passe*=1.-.26*pied;}      // juste sous le pied, la lumière n'entre plus
@@ -102,7 +108,8 @@ void main(){
     vec3 l=lin(c.rgb)*(1.-f)*(d*d*.60*douce+a*vec3(1.12,1.05,.92))+r;    // couleur x (lumière douce + soleil) + reflet, en lumière réelle
     p=mix(p,ecran(doux(l)),m);
   }
-  if(qui.a>.002){                                                                      // le sol éclaire les jambes par en dessous, de sa propre couleur
+  if(qui.a>.002){ // le sol vert avait teinté la personne
+    qui.g=mix(max(qui.g,(qui.r+qui.b)*.497),qui.g,smoothstep(.06,.14,qui.r-qui.b)); qui.rgb=mix(qui.rgb,lum(qui.rgb)*mix(vec3(1.20,.95,.74),vec3(1.10,.975,.87),smoothstep(.45,.95,lum(qui.rgb))),.85*smoothstep(.055,.035,appui.x+appui.y*q.x-q.y));      // les tissus sans mauve, les pieds couleur de peau, à clarté égale
     vec3 c=lin(textureLod(pose,vec2(u.x,1.-min(u.y+(max(.64-q.y,0.)+.07)/cadre.y,.98)),6.).rgb); qui.rgb=ecran(doux(lin(qui.rgb)*(1.+smoothstep(.12,.62,q.y)*(.95*c-.24))));
   }
   o=vec4(mix(p,qui.rgb,qui.a),1);
