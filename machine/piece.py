@@ -98,6 +98,9 @@ def personne(p, m):
     r *= (lum(q) / np.maximum(lum(r), .02))[..., None]                                # la couleur change, la clarté reste : les plis et les ombres sont ceux de la prise
     k = (gaussian_filter(pas(.08, .19, vert), 1.5) * (1 - peau))[..., None]          # très verdi, le tissu tournerait au rose : il reprend la teinte du pantalon
     r = r * (1 - k) + lum(r)[..., None] * KAKI * k
+    olive = pas(.84, .92, gaussian_filter(r[..., 1], 2) / np.maximum(gaussian_filter(r[..., 0], 2), .02)) * pas(.12, .22, gaussian_filter(lum(r), 2)) * (1 - peau)
+    c = np.stack([r[..., 0], r[..., 1], np.maximum(r[..., 2], r[..., 0] * KAKI[2] / KAKI[0])], -1)                  # ailleurs le vert retiré laisse de l'olive : il y manque du bleu (la chemise en a déjà, la peau et les cheveux sont écartés)
+    r += (c * (lum(r) / np.maximum(lum(c), .02))[..., None] - r) * olive[..., None]
     return a, np.clip(r + .6 * np.stack([r[..., i] - gaussian_filter(r[..., i], 1.3) for i in range(3)], -1), 0, 1)
 
 
