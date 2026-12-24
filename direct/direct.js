@@ -58,10 +58,12 @@ void main(){
   if(mode==2){vec2 m=(u-.5)*cadre;o=vec4(lisse(m,dFdx(m),dFdy(m)).rgb,1);return;}      // vignette, vue de dessus
   vec2 q=.5+(u-.5)*cadre; vec3 p=texture(t,mode==0?vec2(q.x,min(q.y,.998)*.5):q).rgb;      // la vidéo de la pièce empile l'image et la silhouette
   if(mode==1){                                                                         // caméra : la couleur touchée
-    float lk=max(lum(cle),.05); vec3 F=cle/lk,f=F-1.,c=p-lum(p); vec2 e=1.5/vec2(textureSize(t,0)); vec3 c2=vec3(0);
+    float lk=max(lum(cle),.05); vec3 F=cle/lk,f=F-1.,c=p-lum(p); if(dot(f,f)<1e-3){o=vec4(p,1);return;}      // rien n'est encore touché
+ vec2 e=1.5/vec2(textureSize(t,0)); vec3 c2=vec3(0);
     for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec3 x=texture(t,q+vec2(i,j)*e).rgb;c2+=(x-lum(x))/9.;} c=mix(c,c2,.8);
     float s=max(dot(c,f)/dot(f,f),0.),acc=dot(c,f)/max(length(c)*length(f),1e-4),m=smoothstep(.8,.93,acc)*smoothstep(.12,.34,s/max(lum(p),.04)); s=min(s,lum(p)*1.15)*m;
-    vec3 r=max(p-s*F,0.); r=mix(r,vec3(min(r.r,min(r.g,r.b))),m*.85); float k=s/lk,L=lum(A); k*=pow(max(k,.3),-.4*smoothstep(.3,.7,L));
+    vec3 r=max(p-s*F,0.); r=mix(r,vec3(min(r.r,min(r.g,r.b))),m*.85); r=max(r-f*max(dot(r-lum(r),f),0.)/dot(f,f)*smoothstep(.35,.6,max(acc,dot(c2,f)/max(length(c2)*length(f),1e-4))),0.);      // dans l'ombre et sur les bords aussi, plus aucune trace de la couleur touchée
+    float k=s/lk,L=lum(A); k*=pow(max(k,.3),-.4*smoothstep(.3,.7,L));
     o=vec4(min(r+A*k,1.),1);return;
   }
   vec3 F=vec3(.255,.435,.259);                                                         // couleur du sol, à l'ombre
