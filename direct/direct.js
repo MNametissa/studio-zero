@@ -82,7 +82,8 @@ const sh = (T, s) => { const x = g.createShader(T); g.shaderSource(x, s); g.comp
 g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nout vec2 u;void main(){vec2 a=vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1);u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0,1);}')); g.attachShader(P, sh(g.FRAGMENT_SHADER, CODE));
 g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(P)); g.useProgram(P);
 const U = new Proxy({}, { get: (o, k) => o[k] ??= g.getUniformLocation(P, k) });
-const piece = await fetch(new URL(vide, document.baseURI)).then(r => r.blob()).then(createImageBitmap); g.uniform1i(U.vide, 1); g.activeTexture(g.TEXTURE1);
+const charger = (u, reste = 5) => fetch(new URL(u, document.baseURI)).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).catch(e => { if (!reste) throw e; return new Promise(r => setTimeout(r, 1200)).then(() => charger(u, reste - 1)); });      // une coupure passagère ne laisse pas la page vide
+const piece = await charger(vide).then(createImageBitmap); g.uniform1i(U.vide, 1); g.activeTexture(g.TEXTURE1);
 g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, piece); g.generateMipmap(g.TEXTURE_2D); g.activeTexture(g.TEXTURE0);
 g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
 
@@ -99,6 +100,7 @@ const poser = (mode, s = SOLS[etat.sol], A) => {
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
 const video = Object.assign(document.createElement('video'), { src: new URL(film, document.baseURI).href, muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
+let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); video.play().catch(() => {}); }, 1200); };
 const fixe = Object.assign(document.createElement('canvas'), { width: piece.width, height: piece.height * 2, currentTime: -2 }); fixe.videoWidth = fixe.width; fixe.videoHeight = fixe.height; { const d = fixe.getContext('2d'); d.fillRect(0, 0, fixe.width, fixe.height); d.drawImage(piece, 0, 0); }      // la pièce vide, le temps que la vidéo arrive
 let prete = -1, voir = [1, 1];
 const image = () => {
