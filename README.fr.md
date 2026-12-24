@@ -9,6 +9,8 @@ Aucune 3D. Le tissu affiché est celui qui a été filmé.</p>
 
 <p align="center"><img src="docs/img/demo.webp" width="820" alt="Un sac, un sweat porté et une basket tournent pendant que leurs couleurs changent"></p>
 
+<p align="center"><a href="https://3dstudio.byarkx.com/media/studio-zero.mp4"><img src="docs/img/affiche.webp" width="820" alt="Voir le film : 45 secondes, sans son"></a><br><a href="https://3dstudio.byarkx.com/media/studio-zero.mp4">Voir le film</a> (45 s, sans son)</p>
+
 Ce dépôt contient toute la machine :
 
 - **un outil de traitement** (Python) qui transforme une vidéo ordinaire en images recolorables ;
@@ -150,6 +152,15 @@ python machine/studio.py tour sac mon_sac.mp4 0.5,0.7 --angle
 | `--boucle` | coupe un geste répété là où il se ressemble le plus (marche) |
 | `--sans-ombre` | ne garde pas l'ombre au sol |
 | `--lisse` | lisse les petites marques d'une semelle blanche, à partir de la deuxième prise |
+
+## La suite possible
+
+Des idées, pas encore construites. La règle reste la même : séparer la lumière de la couleur, puis ne changer que la couleur.
+
+- **Rouge à lèvres, ongles, cheveux :** sur sa propre caméra, avec un suivi du visage ou de la main pour trouver la zone.
+- **Murs, façades, rideaux, canapés :** une pièce filmée, tous les tissus et toutes les peintures du catalogue.
+- **Voitures et vélos :** un tour filmé par modèle ; les reflets restent dans le *reste*.
+- **Motion design :** un vrai geste filmé, dont la couleur, le motif et le sol suivent le montage.
 
 ## Limites
 

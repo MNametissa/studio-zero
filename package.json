@@ -9,10 +9,12 @@
     "build": "node site/construire.mjs",
     "single": "node boutique/construire.mjs --seul",
     "serve": "node serveur.mjs",
+    "film": "node film/rendre.mjs",
     "test": "node boutique/essai.mjs && node direct/essai.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "puppeteer-core": "24.43.1"
+    "puppeteer-core": "24.43.1",
+    "three": "0.188.0"
   }
 }

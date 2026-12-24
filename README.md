@@ -9,6 +9,8 @@ No 3D model. The fabric you see is the fabric that was filmed.</p>
 
 <p align="center"><img src="docs/img/demo.webp" width="820" alt="A bag, a hoodie worn by a man and a sneaker turning while their colours change"></p>
 
+<p align="center"><a href="https://3dstudio.byarkx.com/media/studio-zero.mp4"><img src="docs/img/affiche.webp" width="820" alt="Watch the film: 45 seconds, no sound"></a><br><a href="https://3dstudio.byarkx.com/media/studio-zero.mp4">Watch the film</a> (45 s, silent)</p>
+
 This repository holds the whole machine:
 
 - **a processing tool** (Python) that turns an ordinary video into recolourable images;
@@ -160,11 +162,21 @@ python machine/studio.py tour sac my_bag.mp4 0.5,0.7 --angle
 - `boutique/src/`: the shop
 - `boutique/media/`: the processed images and clips
 - `direct/`: the live floor and camera page
+- `film/`: the presentation film, rendered frame by frame from the files of this repository (`npm run film`)
 - `site/`: builds the whole site into `public/`
 - `exemples/`: a source photo and a source video
 - `docs/figures.py`: rebuilds the pictures on this page
 
 Each processed image stacks three pictures: everything else, the outline, the fabric share. `tour.json` gives the number of views and the filmed colour. Code comments are in French.
+
+## Where it could go next
+
+Ideas, not built yet. The rule is the same each time: separate the light from the colour, then change only the colour.
+
+- **Lipstick, nails, hair:** on your own camera, with a face or hand tracker to find the area.
+- **Walls, façades, curtains, sofas:** one filmed room, every fabric and paint in the catalogue.
+- **Cars and bikes:** one turntable shot per model; the reflections stay in *everything else*.
+- **Motion design:** a real filmed gesture where colour, pattern and floor follow the edit.
 
 ## Honest limits
 
