@@ -8,7 +8,7 @@ import json, os, subprocess, sys
 from multiprocessing import get_context
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, gaussian_filter, gaussian_filter1d, grey_closing, label, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, binary_opening, distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_closing, label, map_coordinates
 from scipy.interpolate import RBFInterpolator
 from studio import pas
 from suivi import lire, lum
@@ -16,6 +16,7 @@ from suivi import lire, lum
 SORTIE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/direct/media"
 lin = lambda p: np.where(p <= .04045, p / 12.92, ((np.maximum(p, 0) + .055) / 1.055) ** 2.4)
 u8 = lambda x: (np.clip(x, 0, 1) * 255 + .5).astype("u1")
+KAKI = np.array([168, 158, 132], "f4") / lum(np.array([168, 158, 132], "f4"))      # la teinte du pantalon de la prise d'exemple, réglée à l'œil
 taille = lambda x, w, h: np.asarray(Image.fromarray(x.astype("f4"), "F").resize((w, h), Image.LANCZOS))
 
 
@@ -80,8 +81,14 @@ def personne(p, m):
     corps = np.isin(n, np.flatnonzero(t > 250))
     if corps.sum() < 1500:
         return np.zeros(m.shape, "f4"), np.full_like(p, .5)
+    vert = gaussian_filter((p[..., 1] - np.maximum(p[..., 0], p[..., 2])) / np.maximum(p[..., 1], .05), 1)
+    tissu = (vert > .06) & (vert < .27) & (lum(p) < .74) & (m > -4)                    # le sol se reflète sur le pantalon et le suivi hésite : ce vert-là est entre le mur (0) et le sol (plus de .30)
+    corps |= binary_opening(tissu, iterations=2) & binary_closing(np.pad(corps, 14, mode="edge"), iterations=12)[14:-14, 14:-14]
+    n, _ = label(~corps)
+    corps |= (np.bincount(n.ravel()) < 60)[n]
     bord = np.where(binary_dilation(corps, iterations=4), np.clip(m, -8, 8), -8)
-    a = pas(.5, 4.5, gaussian_filter(bord, 1.3))                                    # un pixel en dedans : pas de liseré
+    dedans = distance_transform_edt(np.pad(corps, 6, mode="edge"))[6:-6, 6:-6]
+    a = np.maximum(pas(.5, 4.5, gaussian_filter(bord, 1.3)), pas(2.5, 5.5, gaussian_filter(dedans, 1)))      # un pixel en dedans : pas de liseré ; et le corps n'a pas de trou
     noyau = binary_erosion(np.pad(corps, 3, mode="edge"), iterations=3)[3:-3, 3:-3]
     F = np.stack([lisse(p[..., i], noyau, 1) for i in range(3)], -1)                # au bord et au-delà, la couleur prise juste à l'intérieur : plus rien du fond
     q = F + (p - F) * gaussian_filter(noyau.astype("f4"), .8)[..., None]
@@ -89,6 +96,8 @@ def personne(p, m):
     e = np.maximum(q[..., 1] - np.maximum(q[..., 0] * (.95 - .17 * peau), q[..., 2]), 0)      # ni le vert que le sol renvoie sur les vêtements et la peau
     r = np.maximum(q + e[..., None] * np.array([.35, -1, .1]), 0)
     r *= (lum(q) / np.maximum(lum(r), .02))[..., None]                                # la couleur change, la clarté reste : les plis et les ombres sont ceux de la prise
+    k = (gaussian_filter(pas(.08, .19, vert), 1.5) * (1 - peau))[..., None]          # très verdi, le tissu tournerait au rose : il reprend la teinte du pantalon
+    r = r * (1 - k) + lum(r)[..., None] * KAKI * k
     return a, np.clip(r + .6 * np.stack([r[..., i] - gaussian_filter(r[..., i], 1.3) for i in range(3)], -1), 0, 1)
 
 
