@@ -15,6 +15,7 @@ export function reserve(blobs, max) {
       decoder(blobs[j], w, h).then(b => { attente--; if (b && M.get(j) === null && w === W && h === H) M.set(j, b); else { b?.close(); if (M.get(j) === null) M.delete(j); } });
       if (M.size > max) for (const [v, b] of M) if (b) { b.close(); M.delete(v); break; }
     },
+    proche(j, n) { let r, m = n; for (const [i, b] of M) { const d = Math.min(Math.abs(i - j), n - Math.abs(i - j)); if (b && d < m) { m = d; r = b; } } return r; },
     prends(j) { const b = M.get(j); if (b) { M.delete(j); M.set(j, b); } else this.demande(j); return b; },
   };
 }

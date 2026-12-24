@@ -5,7 +5,7 @@
 <p align="center"><b>Filmer un article une seule fois, en vert. Le montrer dans toutes les couleurs, sous tous les angles, dans le navigateur.</b><br>
 Aucune 3D. Le tissu affiché est celui qui a été filmé.</p>
 
-<p align="center"><a href="README.md">English version</a></p>
+<p align="center"><a href="https://3dstudio.byarkx.com"><b>Essayer en ligne</b></a> · <a href="README.md">English version</a></p>
 
 <p align="center"><img src="docs/img/demo.webp" width="820" alt="Un sac, un sweat porté et une basket tournent pendant que leurs couleurs changent"></p>
 
@@ -58,13 +58,19 @@ Semelles, lacets, fermetures et anneaux gardent leur couleur : ils n'ont jamais 
 
 ## La même idée, en direct
 
-<img src="docs/img/sols.webp" alt="La même pièce et le même homme qui la traverse, sur un damier, un parquet, des carreaux de ciment et de la terre cuite">
+<img src="docs/img/sols.webp" alt="La même pièce et le même homme qui la traverse, sur un damier, un parquet, du zellige et de la terre cuite">
 
-La pièce a été faite avec un sol vert uni. Pendant que la vidéo joue, la carte graphique retire le vert et pose des carreaux à sa place, en perspective. Les taches de soleil, l'ombre de l'homme et le reflet de la fenêtre restent, car ils font partie du *reste*. Sept sols, toutes les couleurs, tailles et angles : ouvrir `/direct/` une fois le site construit.
+La pièce a été faite avec un sol vert uni. [`piece.py`](machine/piece.py) démonte sa lumière une fois pour toutes : lumière douce, soleil, reflet de la fenêtre, l'homme, et l'ombre qu'il porte. La carte graphique remonte ensuite le tout sur n'importe quel carreau :
 
-**Ta caméra** marche aussi : toucher un objet de couleur vive, puis choisir une autre couleur. L'image ne quitte jamais l'appareil. Le résultat est meilleur sur un seul objet vif, sous une lumière régulière.
+```
+sol = carreau × (lumière douce + soleil × ce que l'homme laisse passer) + reflet
+```
 
-Ce qui est calculé sur le moment : la lumière, la couleur et les carreaux. Ce qui a été préparé : la silhouette de l'homme (avec l'outil de suivi), une image de la pièce vide et les deux points de fuite du sol.
+Un motif plat ressemble à du papier peint. Trois choses en font un carrelage : le **miroir** (la fenêtre, le fauteuil et les jambes s'y reflètent, surtout de biais), l'**épaisseur** (joints creux, bords arrondis qui accrochent la lumière) et la **pose** (chaque carreau penche un peu, donc le reflet se casse au joint). Sept sols, toutes les couleurs, tailles et angles : [essayer](https://3dstudio.byarkx.com/direct/).
+
+**Ta caméra** marche aussi : toucher un objet de couleur vive, puis choisir une autre couleur. Là, rien n'est préparé, et l'image ne quitte jamais l'appareil. Le résultat est meilleur sur un seul objet vif, sous une lumière régulière.
+
+Cette pièce est un exemple, pas un outil général : les plinthes, les pieds des meubles et la perspective ont été relevés à la main sur cette image.
 
 ## Ce qui a été difficile
 

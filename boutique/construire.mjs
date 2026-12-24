@@ -14,7 +14,7 @@ const tours = { name: 'tours', setup(b) {
   b.onLoad({ filter: /.*/, namespace: 't' }, () => {
     const noms = readdirSync(D), importe = [];
     const lien = (k, f) => { if (!seul) return JSON.stringify(`media/tours/${k}/${f}`); const v = 'v' + importe.length; importe.push(`import ${v} from ${JSON.stringify(D + k + '/' + f)};`); return v; };
-    const corps = noms.map(k => { const v = readdirSync(D + k).filter(f => /^\d+\.webp$/.test(f)).sort(); return `${k}:{...${readFileSync(D + k + '/tour.json')},grand:${lien(k, 'hd.webp')},vues:[${v.map(f => lien(k, f))}],petites:[${v.map(f => lien(k, 'p' + f))}]}`; });
+    const corps = noms.map(k => { const v = readdirSync(D + k).filter(f => /^\d+\.webp$/.test(f)).sort(); return `${k}:{...${readFileSync(D + k + '/tour.json')},grand:${lien(k, 'hd.webp')},mini:${lien(k, 'mini.webp')},vues:[${v.map(f => lien(k, f))}],petites:[${v.map(f => lien(k, 'p' + f))}]}`; });
     return { resolveDir: process.cwd(), contents: importe.join('') + `export default {${corps}}` };
   });
 } };

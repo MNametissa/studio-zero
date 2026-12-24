@@ -4,6 +4,7 @@ import { peindre, peintre, RVB, MAX } from './image.js';
 import { decoder, reserve } from './decode.js';
 import ombre from '../media/ombre.png';
 import vCapuche from '../media/capuche.mp4'; import vPas from '../media/pas.mp4'; import vEpaule from '../media/epaule.mp4';
+import aCapuche from '../media/capuche.av1.mp4'; import aPas from '../media/pas.av1.mp4'; import aEpaule from '../media/epaule.av1.mp4';      // les mêmes films, trois fois plus légers, pour les navigateurs qui lisent l'AV1
 import iCapuche from '../media/capuche.webp'; import iPas from '../media/pas.webp'; import iEpaule from '../media/epaule.webp';      // première image de chaque film, montrée en attendant
 import fCapuche from '../media/capuche.json'; import fPas from '../media/pas.json'; import fEpaule from '../media/epaule.json';
 
@@ -23,19 +24,27 @@ const IDS = Object.keys(P), teinteDe = (k, i) => i ? RVB(P[k].couleurs[i][1]) : 
 let panier = []; try { panier = JSON.parse(localStorage.enroute || '[]').filter(a => P[a.p]?.couleurs[a.c] && P[a.p].tailles[a.t] && a.n > 0); } catch { /* stockage refusé : panier vide */ }
 
 // ---------- images réelles ----------
-for (const T of Object.values(TOURS)) { const B = b => source(b, 'image/webp'); T.grandes = reserve(T.vues.map(B), 4); T.legeres = reserve(T.petites.map(B), 16); T.grand = B(T.grand); T.zero = decoder(B(T.petites[0])).then(b => { T.zero = b; }); if (T.t) T.ips = T.n / 7; }
-const FILMS = Object.fromEntries(Object.entries({ capuche: [vCapuche, fCapuche, iCapuche], pas: [vPas, fPas, iPas], epaule: [vEpaule, fEpaule, iEpaule] }).map(([k, [b, J, i]]) => [k, { J, i, q: IDS.find(p => P[p].films.includes(k)), v: Object.assign(document.createElement('video'), { src: lien(b, 'video/mp4'), muted: true, loop: true, playsInline: true, preload: 'none' }) }]));      // chargé dès qu'il est à l'écran
+for (const T of Object.values(TOURS)) { const B = b => source(b, 'image/webp'); T.grandes = reserve(T.vues.map(B), 4); T.src = T.petites.map(B); T.legeres = reserve(T.src, 16); T.grand = B(T.grand); if (T.t) T.ips = T.n / 7;
+  decoder(B(T.mini)).then(async b => { const l = b.width / 36; T.minis = await Promise.all(Array.from({ length: 36 }, (_, i) => createImageBitmap(b, i * l, 0, l, b.height))); }); }
+/** Prend d'avance tout le tour, à partir de la vue j. L'article ne tourne seul que si la suite arrivera à temps : il ne saccade jamais, même sur une ligne lente. */
+const provision = (T, j) => {
+  if (T.debut) return; T.debut = performance.now(); T.la = T.src.filter(b => b instanceof Blob).length; const file = T.src.map((_, d) => (j + d) % T.n).filter(i => !(T.src[i] instanceof Blob));
+  const suivante = async () => { const i = file.shift(); if (i === undefined) return; try { const r = await fetch(T.src[i]); if (!r.ok) throw 0; T.src[i] = await r.blob(); T.la++; } catch { file.push(i); await new Promise(r => setTimeout(r, 1500)); } return suivante(); }; for (let k = 0; k < 4; k++) suivante();
+}, fluide = T => T.la === T.n || T.la > 14 && (T.n - T.la) * (performance.now() - T.debut) / T.la < 850 * T.n / T.ips;
+const av1 = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably';
+const FILMS = Object.fromEntries(Object.entries({ capuche: [av1 ? aCapuche : vCapuche, fCapuche, iCapuche], pas: [av1 ? aPas : vPas, fPas, iPas], epaule: [av1 ? aEpaule : vEpaule, fEpaule, iEpaule] }).map(([k, [b, J, i]]) => [k, { J, i, q: IDS.find(p => P[p].films.includes(k)), v: Object.assign(document.createElement('video'), { src: lien(b, 'video/mp4'), muted: true, loop: true, playsInline: true, preload: 'none' }) }]));      // chargé dès qu'il est à l'écran
 const tour = (k, cv, i, o = {}) => {     // i avance à vitesse constante ; T.t dit quelle vue correspond à quel angle ; o.net : à l'arrêt ou de près, pleine définition
   const T = TOURS[k], A = 2 * T.n - 2; let sens = o.sens || 1; if (T.retour) { i = (i % A + A) % A; if (i > A - i) { i = A - i; sens = -sens; } }      // une personne tourne dans un sens, puis dans l'autre
   const u = ((i / T.n) % 1 + 1) % 1, z = o.zoom || 1, j = (T.t ? T.t.filter(x => x <= u + 0.3 / T.n).length - 1 : Math.round(u * T.n)) % T.n, voisine = d => (j + d + 2 * T.n) % T.n, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
   const cadre = w / h / (T.l / T.h), taille = Math.max(1, Math.min(P[k].taille || 1, 1.1 * cadre));      // grossi autant que le cadre le permet, sans rien couper
-  let b; if (o.net) {
+  const mini = o.mini || w <= 120; if (!mini) provision(T, j);
+  let b, exacte = true; if (o.net) {
     const px = z > 1.02 ? T.h : Math.min(T.h, Math.ceil(h * Math.min(devicePixelRatio, 2) * taille * Math.min(1, cadre) / 32) * 32); T.grandes.taille(Math.round(T.l * px / T.h), px * 3); b = T.grandes.prends(j);
     if (z > 1.15 && !j) { if (!T.hd) { T.hd = decoder(T.grand); T.hd.then(m => { T.hd = m && m.height <= MAX ? m : { non: 1 }; }); } if (T.hd.width) b = T.hd; }      // de face et de près : l'image haute définition
   }
-  const net = !!b; b ||= T.legeres.prends(j) || (j && cv.cle ? null : T.zero); for (let d = 1; d < 6; d++) T.legeres.demande(voisine(d * sens)); if (!b) return;
-  const cle = [j, net, b.width, w, h, ...(o.coul || etat[k].coul).map(v => v.toFixed(2)), ...['zoom', 'x', 'y'].map(q => (o[q] || 0).toFixed(3))].join(); if (cv.cle === cle) return true; cv.cle = cle;      // rien n'a changé : on ne redessine pas
-  (cv.peintre || peindre)(cv, b, { coul: etat[k].coul, ref: T.clair, bas: P[k].bas, ...o, zoom: z * taille, y: (o.y || 0) + (P[k].haut || 0) }); return true; };
+  const net = !!b; if (mini) b = T.minis?.[Math.round(u * 36) % 36]; else if (!b) { b = T.legeres.prends(j); for (let d = 1; d < 6; d++) T.legeres.demande(voisine(d * sens)); if (!b) { b = T.legeres.proche(j, T.n); exacte = false; } } if (!b) return;      // vue pas encore arrivée : la plus proche, pour que la couleur suive tout de suite
+  const cle = [j, net, exacte, b.width, w, h, ...(o.coul || etat[k].coul).map(v => v.toFixed(2)), ...['zoom', 'x', 'y'].map(q => (o[q] || 0).toFixed(3))].join(); if (cv.cle === cle) return exacte; cv.cle = cle;      // rien n'a changé : on ne redessine pas
+  (cv.peintre || peindre)(cv, b, { coul: etat[k].coul, ref: T.clair, bas: P[k].bas, ...o, zoom: z * taille, y: (o.y || 0) + (P[k].haut || 0) }); return exacte; };
 
 // ---------- pages ----------
 let vues = [], main = null;
@@ -87,7 +96,7 @@ function aller() {
 }
 
 // ---------- panier ----------
-const cliche = (k, c) => { const x = document.createElement('canvas'); Object.assign(x.style, { position: 'fixed', left: '-999px', width: '220px', height: '220px' }); document.body.append(x); tour(k, x, 0, { coul: teinteDe(k, c) }); const u = x.toDataURL(); x.remove(); return u; };
+const cliche = (k, c) => { const x = document.createElement('canvas'); Object.assign(x.style, { position: 'fixed', left: '-999px', width: '220px', height: '220px' }); document.body.append(x); tour(k, x, 0, { coul: teinteDe(k, c), mini: 1 }); const u = x.toDataURL(); x.remove(); return u; };
 function garder() { try { localStorage.enroute = JSON.stringify(panier); } catch { /* le panier reste en mémoire */ } const n = panier.reduce((s, a) => s + a.n, 0), t = panier.reduce((s, a) => s + a.n * P[a.p].prix, 0); $('#total').textContent = argent(t); $('#compte').textContent = n; $('#compte').hidden = !n; return t; }
 function ajouter(k) {
   const { c, t } = etat[k], a = panier.find(x => x.p === k && x.c === c && x.t === t); if (a) a.n++; else panier.push({ p: k, c, t, n: 1 });
@@ -105,19 +114,19 @@ $('#volet').innerHTML = `<a href="#/">Accueil</a><a href="#/boutique">Boutique</
 $('#ombre').src = ombre;
 
 // ---------- boucle ----------
-let avant = performance.now(), n = 0, temps = 0, libre = false;
+let avant = performance.now(), n = 0, temps = 0;
 function boucle(t) {
-  const dt = Math.min(0.05, (t - avant) / 1000), l = 1 - Math.exp(-dt * 7); avant = t; n++; if (!calme && libre) temps += dt;
+  const dt = Math.min(0.05, (t - avant) / 1000), l = 1 - Math.exp(-dt * 7); avant = t; n++; if (!calme) { temps += dt; for (const T of Object.values(TOURS)) if (T.debut && fluide(T)) T.temps = (T.temps || 0) + dt; }
   for (const k of IDS) { const e = etat[k], c = teinteDe(k, e.c); for (let i = 0; i < 3; i++) e.coul[i] += (c[i] - e.coul[i]) * l; }
   if (main && !$('.scene').classList.contains('sur')) {
-    const m = main; if (m.libre) m.a += m.pret ? dt * TOURS[m.k].ips : 0; else if (!m.tient) { m.a += m.v; m.v *= Math.exp(-dt * 4); if (Math.abs(m.v) < 0.02) m.v = 0; }
+    const m = main; if (m.libre) m.a += m.pret && fluide(TOURS[m.k]) ? dt * TOURS[m.k].ips : 0; else if (!m.tient) { m.a += m.v; m.v *= Math.exp(-dt * 4); if (Math.abs(m.v) < 0.02) m.v = 0; }
     const q = 1 - Math.exp(-dt * 11); m.z += (m.vz - m.z) * q; m.x += (m.vx - m.x) * q; m.y += (m.vy - m.y) * q; m.pret = tour(m.k, $('#vue'), m.a, { zoom: m.z, x: m.x, y: m.y, net: !m.libre && Math.abs(m.v) < 0.1, sens: m.libre ? 1 : Math.sign(m.v) || 1 });
   }
   const vis = vues.filter(v => { const r = v.c.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }), utiles = new Set(vis.filter(v => v.c.clientWidth > 80).map(v => v.f));      // une vignette ne fait pas tourner son film
-  for (const [f, { v, t0 }] of Object.entries(FILMS)) if (utiles.has(f)) { if (v.paused && (v.readyState > 3 || t - t0 > 9000)) v.play().catch(() => {}); } else if (!v.paused) v.pause();
-  vis.filter(v => v.f).forEach((v, i) => { const F = FILMS[v.f]; if (F.v.preload !== 'auto') { F.v.preload = 'auto'; F.t0 = t; decoder(source(F.i, 'image/webp')).then(b => { F.fixe = b; F.v.load(); }); } const im = F.v.readyState < 2 ? F.fixe : F.v, petit = v.c.clientWidth <= 80, cle = [im === F.v, petit || F.v.currentTime, ...etat[F.q].coul.map(x => x.toFixed(2))].join(); if (!im || v.t === cle || petit && (n + i * 3) % 12) return; v.t = cle; peindre(v.c, im, { coul: etat[F.q].coul, ref: F.J.clair, ...(v.c.dataset.bas ? { bas: 1, miroir: 1 } : v.f === 'pas' ? { plein: 1 } : { bas: 1 }) }); });      // une personne est toujours entière : ni tête ni coude coupé
-  libre = [...utiles].every(f => !f || FILMS[f].v.readyState > 3);      // les vignettes attendent le film : sur une ligne lente, elles prenaient toute la place
-  const ob = vis.filter(v => v.k); for (const v of ob) tour(v.k, v.c, v.c.clientWidth < 80 ? 0 : temps * TOURS[v.k].ips * 0.8);
+  for (const [f, { v, t0 }] of Object.entries(FILMS)) if (utiles.has(f)) { if (v.paused && (v.readyState > 3 || t - t0 > (v.networkState === 1 ? 1200 : 9000))) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  vis.filter(v => v.f).forEach((v, i) => { const F = FILMS[v.f]; if (F.v.preload !== 'auto') { F.v.preload = 'auto'; decoder(source(F.i, 'image/webp')).then(b => { F.fixe = b; F.v.load(); F.t0 = performance.now(); }); }      // un téléphone peut refuser de précharger (networkState 1) : on lance alors la lecture sans attendre
+ const im = F.v.readyState < 2 ? F.fixe : F.v, petit = v.c.clientWidth <= 80, cle = [im === F.v, petit || F.v.currentTime, ...etat[F.q].coul.map(x => x.toFixed(2))].join(); if (!im || v.t === cle || petit && (n + i * 3) % 12) return; v.t = cle; peindre(v.c, im, { coul: etat[F.q].coul, ref: F.J.clair, ...(v.c.dataset.bas ? { bas: 1, miroir: 1 } : v.f === 'pas' ? { plein: 1 } : { bas: 1 }) }); });      // une personne est toujours entière : ni tête ni coude coupé
+  const ob = vis.filter(v => v.k); for (const v of ob) tour(v.k, v.c, v.c.clientWidth < 80 ? 0 : (v.c.clientWidth <= 120 ? temps : TOURS[v.k].temps || 0) * TOURS[v.k].ips * 0.8);
   requestAnimationFrame(boucle);
 }
-await Promise.all(IDS.map(k => TOURS[k].zero)); garder(); aller(); addEventListener('hashchange', aller); requestAnimationFrame(boucle); $('#attente').className = 'fini'; window.pret = true;
+garder(); aller(); addEventListener('hashchange', aller); requestAnimationFrame(boucle); $('#attente').className = 'fini'; window.pret = true;

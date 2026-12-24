@@ -5,7 +5,7 @@
 <p align="center"><b>Film a product once, in green. Show it in any colour, from any angle, in the browser.</b><br>
 No 3D model. The fabric you see is the fabric that was filmed.</p>
 
-<p align="center"><a href="README.fr.md">Version française</a></p>
+<p align="center"><a href="https://3dstudio.byarkx.com"><b>Try it online</b></a> · <a href="README.fr.md">Version française</a></p>
 
 <p align="center"><img src="docs/img/demo.webp" width="820" alt="A bag, a hoodie worn by a man and a sneaker turning while their colours change"></p>
 
@@ -58,13 +58,19 @@ Soles, laces, zips and rings keep their own colour, because they were never fabr
 
 ## The same idea, live
 
-<img src="docs/img/sols.webp" alt="The same room and the same man walking through it, on checkerboard, herringbone wood, cement tiles and terracotta">
+<img src="docs/img/sols.webp" alt="The same room and the same man walking through it, on checkerboard, herringbone wood, zellige and terracotta">
 
-The room was made with a plain green floor. While the video plays, the graphics card removes the green and lays tiles in its place, in perspective. The sun patches, the shadow of the man and the reflection of the window all stay, because they belong to *everything else*. Seven floors, any colour, size and angle: open `/direct/` after building the site.
+The room was made with a plain green floor. [`piece.py`](machine/piece.py) takes its light apart once: soft light, sunlight, window reflection, the man, and the shadow he casts. The graphics card then puts it back together over any tile:
 
-**Your camera** works too: touch a brightly coloured object and pick another colour. The picture never leaves your device. It works best on one vivid object in even light.
+```
+floor = tile × (soft light + sun × what the man lets through) + reflection
+```
 
-What is computed on the spot: the light, the colour and the tiles. What was prepared: the outline of the man (with the tracker), a picture of the empty room, and the two vanishing points of the floor.
+A flat pattern looks like wallpaper. Three things turn it into tiling: a **mirror** (the window, the chair and his legs reflect in it, more so at a grazing angle), **thickness** (hollow joints, rounded edges that catch the light) and **laying** (each tile leans a little, so the reflection breaks at the joints). Seven floors, any colour, size and angle: [try it](https://3dstudio.byarkx.com/direct/).
+
+**Your camera** works too: touch a brightly coloured object and pick another colour. Nothing is prepared there, and the picture never leaves your device. It works best on one vivid object in even light.
+
+This room is an example, not a general tool: the skirting boards, the furniture legs and the perspective were read by hand on this one picture.
 
 ## The parts that were hard
 
@@ -148,6 +154,7 @@ python machine/studio.py tour sac my_bag.mp4 0.5,0.7 --angle
 ## What is inside
 
 - `machine/studio.py`: the separation, edges and loops
+- `machine/piece.py`: takes the light of the room apart
 - `machine/suivi.py`: reads the video and follows the subject
 - `machine/loupe.py`: control sheets
 - `boutique/src/`: the shop

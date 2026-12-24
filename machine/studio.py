@@ -159,6 +159,22 @@ def petites(D, h=832):
         for j in range(3):
             p.paste(g.crop((0, j * H, g.width, (j + 1) * H)).resize((w, h), Image.LANCZOS), (0, j * h))
         p.save(f"{D}/p{f}", quality=86, method=5)
+    vignettes(D)
+
+
+def vignettes(D, n=36, h=168):
+    """Une seule petite image pour les vignettes : n vues du tour côte à côte (mini.webp)."""
+    P = sorted(x for x in os.listdir(D) if x[0] == "p" and x[1:-5].isdigit())
+    J = json.load(open(f"{D}/tour.json"))
+    T = J.get("t") or [i / len(P) for i in range(len(P))]
+    choix = [max(i for i, x in enumerate(T) if x <= k / n + .3 / len(P)) for k in range(n)]
+    vues = [Image.open(f"{D}/{P[i]}").convert("RGB") for i in choix]
+    H, w = vues[0].height // 3, round(vues[0].width * h * 3 / vues[0].height)
+    planche = Image.new("RGB", (w * n, h * 3))
+    for k, v in enumerate(vues):
+        for j in range(3):
+            planche.paste(v.crop((0, j * H, v.width, (j + 1) * H)).resize((w, h), Image.LANCZOS), (k * w, j * h))
+    planche.save(f"{D}/mini.webp", quality=82, method=6)
 
 
 def film_de(v):

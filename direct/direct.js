@@ -1,8 +1,10 @@
-// En direct : chaque image de la vidéo est séparée et recolorée par la carte graphique, sans aucune préparation.
-// Le sol : pixel = part de sol x couleur du sol + reste, puis la couleur devient un carrelage posé en perspective.
-// La caméra : la même séparation, avec la couleur que l'on touche. Rien ne quitte l'appareil.
-import film from './media/piece.mp4';
-import vide from './media/vide.jpg';
+// Le sol : la pièce, sa lumière et la personne sont séparées à l'avance par machine/piece.py ; la carte graphique pose un carrelage dessous, en direct.
+// La caméra : aucune préparation, chaque image est séparée au vol, avec la couleur que l'on touche. Rien ne quitte l'appareil.
+import marche from './media/marche.mp4';
+import marcheAv1 from './media/marche.av1.mp4';
+import vide from './media/piece.webp';
+import lumiere from './media/sol.webp';
+import appuis from './media/appuis.json';
 
 const $ = s => document.querySelector(s), RVB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const cv = $('#vue'), g = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
@@ -10,8 +12,8 @@ if (!g) { document.body.classList.add('sans'); throw Error('WebGL 2 indisponible
 
 const CODE = `#version 300 es
 precision highp float;
-in vec2 u; out vec4 o; uniform sampler2D t, vide; uniform int mode, motif; uniform vec3 A, B, J, cle; uniform vec2 cadre; uniform float taille, tourne, brillant;
-float px=.001;                                                                         // taille d'un pixel sur le sol, en mètres
+in vec2 u; out vec4 o; uniform sampler2D t, vide, sol, pose; uniform bool avec; uniform int mode, motif; uniform vec3 A, B, J, cle; uniform vec2 cadre, appui; uniform float taille, tourne, brillant;
+vec2 penche=vec2(0); float px=.001;                                                                       // taille d'un pixel sur le sol, en mètres
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
@@ -19,18 +21,18 @@ float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 
 // un point du sol, en mètres -> couleur du carreau ; a : reflet propre à ce carreau (0 dans un joint)
 vec4 carreau(vec2 m){
-  float T=taille,joint=.0022; vec2 id,l; vec3 c=A; float d,var=.035;                   // l : place dans le carreau, en mètres ; d : distance au bord
+  float T=taille,joint=.0022,biseau=.0035,onde=.25; vec2 id,l,vers=vec2(0); vec3 c=A; float d,var=.035;      // l : place dans le carreau ; d : distance au bord, en mètres ; vers : direction du bord le plus proche ; onde : planéité de la surface
   if(motif==2){                                                                        // bâtons rompus
     float w=T*.32,N=5.; vec2 q=m/w; float r=mod(floor(q.x)-floor(q.y),2.*N); joint=.0009; var=.16;
     if(r<N){l=vec2(mod(q.x-floor(q.y),2.*N),fract(q.y));id=vec2(floor((q.x-floor(q.y))/(2.*N)),floor(q.y));}
     else{l=vec2(mod(q.y-floor(q.x),2.*N)-1.,fract(q.x));id=vec2(floor((q.y-floor(q.x))/(2.*N))+71.,floor(q.x)+37.);}
-    d=min(min(l.x,N-l.x),min(l.y,1.-l.y))*w; vec2 s=l*w+h(id)*90.;
+    d=min(min(l.x,N-l.x),min(l.y,1.-l.y))*w; vers=min(l.x,N-l.x)<min(l.y,1.-l.y)?vec2(sign(l.x-N*.5),0):vec2(0,sign(l.y-.5)); if(r>=N)vers=vers.yx; biseau=.0018; onde=.5; vec2 s=l*w+h(id)*90.;
     float v=fbm(vec2(s.x*3.,s.y*46.)+fbm(s*vec2(4.,14.))*1.6),f=fbm(vec2(s.x*14.,s.y*420.)); c=mix(A,B,.15+.55*smoothstep(.25,.8,v))*(.9+.2*f);
   } else if(motif==3){                                                                 // hexagones
-    vec2 q=m/T,k=vec2(1.,1.7320508),a=mod(q,k)-k*.5,b=mod(q-k*.5,k)-k*.5,z=dot(a,a)<dot(b,b)?a:b; id=q-z; z=abs(z); d=(.5-max(dot(z,k*.5),z.x))*T;
+    vec2 q=m/T,k=vec2(1.,1.7320508),a=mod(q,k)-k*.5,b=mod(q-k*.5,k)-k*.5,z=dot(a,a)<dot(b,b)?a:b; id=q-z; vers=abs(z.x)>dot(abs(z),k*.5)?vec2(sign(z.x),0):sign(z)*k*.5; z=abs(z); d=(.5-max(dot(z,k*.5),z.x))*T;
     id=floor(id*2.+.5); c=h(id)<.22?B:A;
   } else {
-    vec2 q=m/T; if(motif==5)q.x+=.5*mod(floor(q.y),2.); id=floor(q); l=fract(q); d=min(min(l.x,1.-l.x),min(l.y,1.-l.y))*T;
+    vec2 q=m/T; if(motif==5)q.x+=.5*mod(floor(q.y),2.); id=floor(q); l=fract(q); d=min(min(l.x,1.-l.x),min(l.y,1.-l.y))*T; vers=min(l.x,1.-l.x)<min(l.y,1.-l.y)?vec2(sign(l.x-.5),0):vec2(0,sign(l.y-.5));
     if(motif==1)c=mod(id.x+id.y,2.)<1.?A:B;
     if(motif==4){                                                                      // carreau de ciment : arcs, losange, petite croix
       vec2 z=abs(l-.5); float e=.012,arc=length(vec2(.5)-z); var=.05;
@@ -39,24 +41,35 @@ vec4 carreau(vec2 m){
     }
     if(motif==5){                                                                      // marbre
       vec2 p=m*1.5+h(id)*40.; vec2 w=vec2(fbm(p*1.3),fbm(p*1.3+7.)); float v=abs(fbm(p*1.1+w*2.4)-.5),fin=abs(fbm(p*2.7+w*3.)-.5); joint=.0008; var=.02;
-      c=mix(A,B,.62*smoothstep(.055,.0,v)*(.3+w.x)+.3*smoothstep(.02,.0,fin)*w.y+.12*fbm(p*3.));
+      c=mix(A,B,.5*pow(smoothstep(.05,.0,v),1.6)*smoothstep(.3,.7,w.x)+.22*smoothstep(.014,.0,fin)*smoothstep(.4,.7,w.y)+.13*smoothstep(.3,.75,fbm(p*1.7+w)));
     }
-    if(motif==6){var=.24;joint=.0016;c=mix(A,B,.34*fbm(m*22.+h(id)*30.)*h(id+3.));}     // zellige
+    if(motif==5)biseau=.0015; if(motif==6){float v=fbm(m*26.+h(id)*30.); var=.2;joint=.0016;biseau=.006;onde=1.6;c=mix(A,B,.75*h(id+3.)*v+.25*smoothstep(.5,.8,v))*(.92+.22*smoothstep(.0,.012,d)*fbm(m*9.+h(id)*50.)); c+=.05*smoothstep(.004,.001,d);}      // zellige : émail inégal, usé au bord
+    if(motif==0){vec2 p=m+h(id)*20.; var=.1; c*=.80+.34*fbm(p*6.)+.10*fbm(p*40.); c=mix(c,c*vec3(1.08,1.12,1.18),smoothstep(.5,.75,fbm(p*3.+9.))); c*=1.-.14*smoothstep(.72,.85,n(p*260.)); }      // terre cuite : cuisson inégale, grains
   }
   float fin=min(1.,joint/(px*.6)); joint=max(joint,px*.6);                             // un joint plus fin qu'un pixel pâlit au lieu de se couper en pointillés
   float ton=h(id+11.); c*=1.+var*(ton-.5)*2.; c*=.985+.03*n(m*900.);
-  float e=1.-fin*(1.-smoothstep(joint*.6,joint*1.5,d)); c*=mix(1.,.9+.1*smoothstep(joint,joint*4.,d),e);
-  return vec4(mix(J,c,e),e*(.72+.56*h(id+5.)));
+  float e=1.-fin*(1.-smoothstep(joint*.6,joint*1.5,d)),arrondi=smoothstep(joint+biseau,joint,d)*e*fin; vec2 L=vec2(cos(.35+tourne),sin(.35+tourne));      // L : vers la fenêtre
+  c*=1.+dot(vers,L)*arrondi*.45; vec3 creux=J*(.62+.3*smoothstep(-.6,.6,dot(vers,L)));      // le bord du carreau est arrondi : clair côté fenêtre, sombre de l'autre ; le joint est en dessous, à l'ombre
+  penche=(vec2(h(id+17.),h(id+29.))-.5)*e+(vec2(n(m*7.),n(m*7.+40.))-.5)*onde+vers*arrondi*6.; return vec4(mix(creux,c,e),e*(.82+.18*h(id+5.))*(.9+.1*n(m*60.)));
 }
 vec2 plan(vec2 q){                                                                     // point de l'image -> point du sol, en mètres (deux points de fuite relevés sur les plinthes)
   float y=max((q.y-.2222)*.5625,.02),a=.5603+tourne; vec2 s=vec2(q.x-.5,1.1055)/y*.85; return mat2(cos(a),sin(a),-sin(a),cos(a))*s;
 }
-vec4 lisse(vec2 m,vec2 dx,vec2 dy){vec4 s=vec4(0);px=min(length(dx),length(dy));for(int i=0;i<4;i++)for(int j=0;j<2;j++)s+=carreau(m+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/2.-.5));return s/8.;}
-vec3 doux(vec3 c){return mix(c,.82+.18*(1.-exp(-(c-.82)/.18)),step(.82,c));}           // une forte lumière s'arrondit vers le blanc au lieu de se couper
+vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+vec4 lisse(vec2 m,vec2 dx,vec2 dy){vec4 s=vec4(0);vec2 e=vec2(0);px=min(length(dx),length(dy));for(int i=0;i<4;i++)for(int j=0;j<6;j++){vec4 c=carreau(m+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5));s+=vec4(lin(clamp(c.rgb,0.,1.)),c.a);e+=penche;}penche=e/24.;return s/24.;}
+vec4 etage(sampler2D s,float n,float i,vec2 q){float b=.6*n/float(textureSize(s,0).y);return texture(s,vec2(q.x,(i+clamp(q.y,b,1.-b))/n));}      // les couches sont empilées dans une seule image
+vec3 ecran(vec3 c){return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
+float rasant(vec2 q){float y=max((q.y-.2222)*.5625,.01),c=y/sqrt(y*y+1.2222+(q.x-.5)*(q.x-.5));return .04+.96*pow(1.-c,5.);}      // plus on regarde de biais, plus un sol fait miroir (Fresnel)
+float miroir(){return .10+.62*smoothstep(.35,1.1,brillant);}
+float appuiFixe(float x){                                                              // où ce qui se reflète touche le sol : le mur, puis chaque pied de meuble (relevés sur la photo)
+  float P[5]=float[5](.6140,.7580,.8537,.9050,.9521),Y[5]=float[5](.5716,.6074,.5864,.6259,.5963),y=max((930.-.1997*x*2560.),(700.+.0866*(x*2560.-1152.)))/1440.;
+  if(x<P[0])return mix(y,Y[0],smoothstep(P[0]-.05,P[0]-.004,x)); for(int i=0;i<4;i++)if(x<P[i+1])return mix(Y[i],Y[i+1],(x-P[i])/(P[i+1]-P[i])); return mix(Y[4],y,smoothstep(P[4]+.005,P[4]+.045,x));
+}
+vec3 doux(vec3 c){return mix(c,.55+.45*(1.-exp(-(c-.55)/.45)),step(.55,c));}          // une forte lumière s'arrondit vers le blanc au lieu de se couper
 
 void main(){
-  if(mode==2){vec2 m=(u-.5)*cadre;o=vec4(lisse(m,dFdx(m),dFdy(m)).rgb,1);return;}      // vignette, vue de dessus
-  vec2 q=.5+(u-.5)*cadre; vec3 p=texture(t,mode==0?vec2(q.x,min(q.y,.998)*.5):q).rgb;      // la vidéo de la pièce empile l'image et la silhouette
+  if(mode==2){vec2 m=(u-.5)*cadre;o=vec4(ecran(lisse(m,dFdx(m),dFdy(m)).rgb),1);return;}      // vignette, vue de dessus
+  vec2 q=.5+(u-.5)*cadre; vec3 p=texture(t,q).rgb;
   if(mode==1){                                                                         // caméra : la couleur touchée
     float lk=max(lum(cle),.05); vec3 F=cle/lk,f=F-1.,c=p-lum(p); if(dot(f,f)<1e-3){o=vec4(p,1);return;}      // rien n'est encore touché
  vec2 e=1.5/vec2(textureSize(t,0)); vec3 c2=vec3(0);
@@ -66,31 +79,52 @@ void main(){
     float k=s/lk,L=lum(A); k*=pow(max(k,.3),-.4*smoothstep(.3,.7,L));
     o=vec4(min(r+A*k,1.),1);return;
   }
-  vec3 F=vec3(.255,.435,.259);                                                         // couleur du sol, à l'ombre
-  float ex=p.g-max(p.r,p.b),X=q.x*2560.,Y=q.y*1440.,sol=smoothstep(-6.,-2.,Y-(930.-.1997*X))*smoothstep(-6.,-2.,Y-(700.+.0866*(X-1152.))),y=lum(p);
-  float vitre=smoothstep(.40,.33,q.x)*smoothstep(.645,.67,q.y+.16*(q.x-.25)),soleil=smoothstep(.62,.84,p.g)*(1.-vitre);
-  vec3 w0=texture(vide,q).rgb; float y0=lum(w0),e0=max((w0.g-max(w0.r,w0.b))/max(y0,.05),.33*smoothstep(.93,.75,y/y0));      // la pièce vide dit quel vert attendre ici ; une ombre qui tombe sur le soleil redevient verte
-  float qui=smoothstep(.82,.55,ex/max(y,.05)/e0)*smoothstep(.12,.2,e0); qui=max(qui,max(smoothstep(.005,.04,p.r-p.g),smoothstep(.07,.12,min(p.r,p.g)-p.b)));      // moins vert que prévu, peau ou tissu beige : quelqu'un passe devant
-  qui=max(qui*texture(t,vec2(q.x,.5+clamp(q.y,.002,.998)*.5)).g,smoothstep(.005,.04,w0.r-w0.g)); float m=sol*(1.-qui);      // la silhouette suivie écarte son reflet dans le sol ; les pieds des meubles sont dans la pièce vide
-  float jour=mix(y/.362,1.+(y/.362-1.)*.62,soleil); jour=mix(jour,min(1.,y/.362),vitre);      // la clarté d'une vidéo est plus fine que sa couleur : elle seule porte la lumière
-  vec3 reste=vec3(max(lum(p-jour*F),0.))*(1.-soleil);                                  // ce que le sol reflète : la fenêtre
-  vec3 v=textureLod(t,vec2(q.x,min(q.y,.985)*.5),3.).rgb; p.g=min(p.g-max(v.g-max(v.r,v.b),0.)*smoothstep(1.,.86,y),max(p.r,p.b)+.012); p=mix(p,lum(p)*vec3(1.012,1.,.98),.7*smoothstep(-.035,.01,v.g-v.r));    // le vert renvoyé par le sol sur les murs et les vêtements s'en va aussi, en douceur
-  if(m>.002){vec2 w=plan(q); vec4 c=lisse(w,dFdx(w),dFdy(w)); p=mix(p,doux(mix(c.rgb,vec3(1.,.97,.9),.16*soleil)*jour*.9+reste*brillant*mix(.25,1.,c.a)),m);}
-  o=vec4(p,1);
+  if(mode==3){                                                                         // le carrelage ne bouge pas : dessiné une fois, à chaque changement ; couleur, et reflet dans la transparence
+    vec2 dx=dFdx(q),dy=dFdy(q),W=plan(q); px=min(length(dFdx(W)),length(dFdy(W))); vec3 s=vec3(0); float R=0.;
+    for(int i=0;i<4;i++)for(int j=0;j<6;j++){
+      vec2 z=q+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5); vec4 c=carreau(plan(z)); vec2 v=z+penche*vec2(.012,.016); s+=lin(clamp(c.rgb,0.,1.));      // chaque carreau est posé un peu de travers : le reflet se casse d'un carreau à l'autre
+      float y=appuiFixe(z.x),loin=max(v.y-y,0.),net=smoothstep(.45,1.,brillant); vec3 r=lin(textureLod(vide,vec2(clamp(v.x,.002,.998),clamp(2.*y-v.y,.002,.998)),mix(6.5,1.6+loin*9.,net)).rgb);      // miroir : l'objet retourné autour de son appui au sol
+      float mat=texture(sol,vec2(.5+clamp(v.x,.002,.998)*.5,(2.+clamp(v.y,.002,.996)*.5)/2.5)).g,f=rasant(z)*miroir(); vec3 fort=r*(1.+2.2*smoothstep(.72,.95,lum(r)));      // la fenêtre est bien plus lumineuse que le blanc de l'écran
+      R+=(.12+.88*c.a)*mix(mat*mat*.42*brillant+lum(fort)*f*.5,lum(fort)*f,net);
+    }
+    o=vec4(ecran(s/24.),sqrt(min(R/48.,1.))); return;
+  }
+  p=texture(vide,q).rgb; float m=etage(sol,2.5,1.,q).g;
+  vec4 qui=vec4(0); float passe=1.,douce=1.;                                           // personne : tout le soleil passe
+  if(avec){qui=vec4(etage(t,4.,0.,q).rgb,etage(t,4.,1.,q).g); passe=etage(t,4.,2.,q).g; douce=etage(t,4.,3.,q).g*1.2;
+    float pied=0.; if(m>.002)for(int i=1;i<5;i++)pied+=etage(t,4.,1.,q-vec2(.0012*float(i),.0032*float(i))).g*(1.25-.25*float(i)); pied*=smoothstep(.055,.015,abs(appui.x+appui.y*q.x-q.y)); douce*=1.-.32*pied; passe*=1.-.26*pied;}      // juste sous le pied, la lumière n'entre plus
+  if(m>.002){
+    vec4 c=texelFetch(pose,ivec2(gl_FragCoord.xy),0); float a=etage(sol,2.5,0.,q).g*passe,d=texture(sol,vec2(q.x*.5,(2.+min(q.y,.997)*.5)/2.5)).g;
+    float f=rasant(q)*miroir(); vec3 r=c.a*c.a*2.*mix(1.,douce,.5)*vec3(1.,1.,.98);
+    if(avec){ vec4 s=vec4(0); float y=appui.x+appui.y*q.x,loin=q.y-y,e=mix(.016,.0015,smoothstep(.45,1.,brillant))+max(loin,0.)*.05;      // la personne se reflète aussi, retournée autour de ses pieds
+      for(int i=-2;i<3;i++)for(int j=-1;j<2;j++){vec2 z=vec2(q.x+float(j)*e*.6,y-loin+float(i)*e); if(z.y>.002&&z.y<y+.004){float k=etage(t,4.,1.,z).g; s+=vec4(lin(etage(t,4.,0.,z).rgb)*k,k);}}
+      r=r*(1.-s.a/15.)+s.rgb/15.*f*smoothstep(-.004,.004,loin); }
+    vec3 l=lin(c.rgb)*(1.-f)*(d*d*.60*douce+a*vec3(1.12,1.05,.92))+r;    // couleur x (lumière douce + soleil) + reflet, en lumière réelle
+    p=mix(p,ecran(doux(l)),m);
+  }
+  if(qui.a>.002){                                                                      // le sol éclaire les jambes par en dessous, de sa propre couleur
+    vec3 c=lin(textureLod(pose,vec2(u.x,1.-min(u.y+(max(.64-q.y,0.)+.07)/cadre.y,.98)),6.).rgb); qui.rgb=ecran(doux(lin(qui.rgb)*(1.+smoothstep(.12,.62,q.y)*(.95*c-.24))));
+  }
+  o=vec4(mix(p,qui.rgb,qui.a),1);
 }`;
 const sh = (T, s) => { const x = g.createShader(T); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; }, P = g.createProgram();
 g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nout vec2 u;void main(){vec2 a=vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1);u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0,1);}')); g.attachShader(P, sh(g.FRAGMENT_SHADER, CODE));
 g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(P)); g.useProgram(P);
 const U = new Proxy({}, { get: (o, k) => o[k] ??= g.getUniformLocation(P, k) });
 const charger = (u, reste = 5) => fetch(new URL(u, document.baseURI)).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).catch(e => { if (!reste) throw e; return new Promise(r => setTimeout(r, 1200)).then(() => charger(u, reste - 1)); });      // une coupure passagère ne laisse pas la page vide
-const piece = await charger(vide).then(createImageBitmap); g.uniform1i(U.vide, 1); g.activeTexture(g.TEXTURE1);
-g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, piece); g.generateMipmap(g.TEXTURE_2D); g.activeTexture(g.TEXTURE0);
-g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
+const texture = (i, image) => {
+  g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
+  const M = g.getParameter(g.MAX_TEXTURE_SIZE); if (image?.height > M) { const c = document.createElement('canvas'); c.height = M; c.width = Math.round(image.width * M / image.height); c.getContext('2d').drawImage(image, 0, 0, c.width, M); image = c; }
+  if (image) g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, image);
+  if (i === 1) { g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); }      // un reflet flou lit la pièce en plus petit
+};
+for (const [i, b] of (await Promise.all([vide, lumiere].map(u => charger(u).then(createImageBitmap)))).entries()) texture(i + 1, b);
+texture(3); const POSE = g.getParameter(g.TEXTURE_BINDING_2D), cible = g.createFramebuffer(); texture(0); g.uniform1i(U.vide, 1); g.uniform1i(U.sol, 2); g.uniform1i(U.pose, 3);
 
 // nom, motif, taille du carreau (m), couleurs A et B, joint, brillant
 const SOLS = [
-  ['Damier', 1, .4, '#ece9e2', '#2b2c2f', '#8d8b86', .95], ['Bâtons rompus', 2, .3, '#c08d5a', '#8a5a34', '#3a2616', .55], ['Ciment', 4, .24, '#e9e3d6', '#2f5a78', '#bdb6a8', .5],
-  ['Marbre', 5, .8, '#f1efec', '#8a8d92', '#cfcdc9', 1.15], ['Hexagones', 3, .2, '#e8e4dc', '#b5553a', '#a9a59c', .7], ['Zellige', 6, .12, '#1f6f78', '#0f3f52', '#c9c4b8', 1.1], ['Terre cuite', 0, .3, '#b8643f', '#b8643f', '#d3c4ae', .4],
+  ['Damier', 1, .4, '#ece9e2', '#2b2c2f', '#8d8b86', .95], ['Bâtons rompus', 2, .3, '#c08d5a', '#8a5a34', '#3a2616', .55], ['Ciment', 4, .24, '#e9e3d6', '#2f5a78', '#bdb6a8', .74],
+  ['Marbre', 5, .8, '#f1efec', '#8a8d92', '#cfcdc9', 1.15], ['Hexagones', 3, .2, '#e8e4dc', '#b5553a', '#a9a59c', .88], ['Zellige', 6, .12, '#1f6f78', '#0f3f52', '#c9c4b8', 1.1], ['Terre cuite', 0, .3, '#b8643f', '#b8643f', '#d3c4ae', .4],
 ];
 const TEINTES = ['#ece9e2', '#c9b08a', '#b8643f', '#7d2b2f', '#2f5a78', '#1f6f78', '#77806a', '#2b2c2f'];
 const etat = { sol: 0, taille: 1, tourne: 0, A: null, camera: false, cle: null, teinte: '#7d2b2f' };
@@ -99,16 +133,21 @@ const poser = (mode, s = SOLS[etat.sol], A) => {
 };
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
+const film = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;
 const video = Object.assign(document.createElement('video'), { src: new URL(film, document.baseURI).href, muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); video.play().catch(() => {}); }, 1200); };
-const fixe = Object.assign(document.createElement('canvas'), { width: piece.width, height: piece.height * 2, currentTime: -2 }); fixe.videoWidth = fixe.width; fixe.videoHeight = fixe.height; { const d = fixe.getContext('2d'); d.fillRect(0, 0, fixe.width, fixe.height); d.drawImage(piece, 0, 0); }      // la pièce vide, le temps que la vidéo arrive
-let prete = -1, voir = [1, 1];
-const image = () => {
-  const v = etat.camera ? camera : video.readyState < 2 ? fixe : video;
+let prete = -1, voir = [1, 1], posee;
+const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
+     // v : le film de présentation donne ses propres images
   const r = Math.min(devicePixelRatio, 2) * Math.min(1, 1600 / innerWidth), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const f = (w / h) / (v.videoWidth / v.videoHeight * (etat.camera ? 1 : 2)); voir = [Math.min(1, f), Math.min(1, 1 / f)];
-  if (prete !== v.currentTime) { prete = v.currentTime; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); g.generateMipmap(g.TEXTURE_2D); }
-  poser(etat.camera ? 1 : 0, SOLS[etat.sol], etat.camera ? etat.teinte : etat.A); g.uniform2fv(U.cadre, voir); g.uniform3fv(U.cle, etat.cle || [.5, .5, .5]); tracer(w, h);
+  const f = (w / h) / (etat.camera && la ? v.videoWidth / v.videoHeight : 16 / 9); voir = [Math.min(1, f), Math.min(1, 1 / f)];
+  if (la && prete !== v.currentTime) { prete = v.currentTime; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); } g.uniform1i(U.avec, la); if (!etat.camera && la) g.uniform2fv(U.appui, appuis[Math.round((v.image ?? v.currentTime * 24)) % appuis.length]);
+  g.uniform2fv(U.cadre, voir); const cle = [w, h, etat.sol, etat.taille, etat.tourne, etat.A].join();
+  if (!etat.camera && cle !== posee) {
+    posee = cle; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, POSE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, null);
+    g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, POSE, 0); poser(3, SOLS[etat.sol], etat.A); tracer(w, h); g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, POSE); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
+  }
+  poser(etat.camera ? 1 : 0, SOLS[etat.sol], etat.camera ? etat.teinte : etat.A); g.uniform3fv(U.cle, etat.cle || [.5, .5, .5]); tracer(w, h);
 };
 const boucle = () => { image(); requestAnimationFrame(boucle); };
 
