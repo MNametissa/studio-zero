@@ -70,7 +70,7 @@ void main(){float y=max((u.y-.2222)*.5625,.02),a=.5603;vec2 s=vec2(u.x-.5,1.1055
 
  vec2 d=abs(u-.5)*dim-dim*.5+.05;float b=length(max(d,0.))-.05,e=fwidth(b);gl_FragColor=vec4(pow(c,vec3(2.2)),1.-smoothstep(-e,e,b));}`, { ta: deux[0].t, tb: deux[1].t, r: 0, dim: new THREE.Vector2(3.2, 1.8) }));
   const autres = [['accueil', 3.2, .42, -.35, 2.7], ['baskets', -3.2, .30, -.45, 2.7], ['liste', .25, 1.98, -.8, 2.9], ['mobile', 2.12, -1.12, .4, .74], ['sac', -2.12, -1.18, .45, .74]].map(([n, x, y, z, l]) => { const mob = l < 1, h = mob ? l * 800 / 390 : l * 9 / 16, p = panneau(l, h, mob ? .09 : .05), o = ombre(l, h, .26); p.position.set(x, y, z); o.position.set(x + .04, y - .14, z - .05); p.nom = n; o.renderOrder = z * 10 - .5; p.renderOrder = z * 10; return [p, o]; }), om = ombre(3.2, 1.8, .3); om.position.set(.04, -.16, -.06); om.renderOrder = -.5; m.renderOrder = 0;
-  const C = piste([[0, [.0, 0, 1.53, 0, 0, 0]], [5.2, [.0, -.08, 1.38, 0, -.08, 0]], [7.3, [-2.4, .25, 5.6, .0, .15, 0]], [9.6, [-1.5, .35, 7.0, .05, .28, 0]]]), REL = 1.75, img = i => (i + 2) % 123;
+  const C = piste([[0, [.0, 0, 1.53, 0, 0, 0]], [5.2, [.0, -.08, 1.38, 0, -.08, 0]], [7.3, [-2.4, .25, 5.6, .0, .15, 0]], [9.6, [-1.5, .35, 7.0, .05, .28, 0]]]), REL = 1.75, img = i => (i + 2) % 181;
   let vu = '';
   return { d: 9.4, s: scene(om, m, ...autres.flat()), prep: async t => {
     for (const [p] of autres) U(p).t.value = await texture(`${I}ecrans/${p.nom}.jpg`);

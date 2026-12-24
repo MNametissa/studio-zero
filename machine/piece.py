@@ -1,7 +1,8 @@
 """Prépare une pièce au sol VERT pour en changer le sol en direct.
-python machine/piece.py <photo de la pièce vide> <video, de la pièce vide à la personne> <silhouettes .npz de suivi.py> [--envers]  -> direct/media/{piece.webp,sol.webp,marche.mp4,marche.av1.mp4}
+python machine/piece.py <photo de la pièce vide> <video, de la pièce vide à la personne> <silhouettes .npz de suivi.py> [--envers] [--sortir]  -> direct/media/{piece.webp,sol.webp,marche.mp4,marche.av1.mp4}
 La lumière d'une pièce, c'est : lumière douce + soleil x (ce que la personne ne cache pas) + reflet. On sépare ces trois-là une fois pour toutes, au propre ; la page n'a plus qu'à poser un carreau dessous.
 piece.webp : la pièce sans vert. sol.webp, trois étages : soleil ; place du sol ; lumière douce et reflet côte à côte.
+--sortir : prolonge la marche jusqu'à la sortie de l'image ; ses réglages valent pour la prise d'exemple seulement.
 marche.mp4, quatre étages : la personne ; son contour ; le soleil qui passe ; la lumière douce qui reste (ombre diffuse et reflet du corps)."""
 import json, os, subprocess, sys
 from multiprocessing import get_context
@@ -166,22 +167,23 @@ def marche(video, suivi, envers):
         R = list(ex.imap(etages, range(n)))
     for r, d in zip(R, gaussian_filter1d(np.stack([r[3 * h:, :, 0] for r in R]).astype("f4"), 1.2, axis=0)):      # la lumière diffuse ne tremble pas
         r[3 * h:] = (d + .5).astype("u1")[..., None]
-    return sortir(R)
+    return R
 
 
 # Les mêmes points du corps (x, y) sur l'image où la marche se coupe, puis sur celle qui la reprend : visage, col, manches, mains, chemise, jambes, pied.
 REPERES = np.array([
-    (756, 1, 741, 15), (749, 27, 737, 38), (787, 5, 769, 17), (797, 15, 781, 25), (790, 26, 774, 39), (787, 39, 776, 51), (774, 46, 765, 57),
-    (746, 36, 736, 48), (757, 61, 744, 74), (775, 81, 767, 95), (700, 85, 694, 92), (794, 85, 789, 88), (741, 95, 731, 105), (699, 110, 694, 110),
-    (712, 181, 708, 191), (736, 177, 732, 185), (810, 171, 812, 178), (799, 175, 796, 184), (825, 229, 824, 239), (831, 222, 832, 227),
-    (709, 220, 706, 220), (780, 237, 774, 239), (782, 193, 775, 203), (752, 242, 755, 246), (729, 215, 728, 222), (729, 270, 730, 270), (778, 280, 780, 280),
-    (735, 300, 737, 300), (779, 310, 785, 310), (745, 325, 750, 325), (723, 355, 730, 355), (765, 355, 772, 355), (717, 400, 725, 400), (757, 400, 759, 400),
-    (713, 430, 728, 432), (720, 438, 732, 440), (750, 450, 757, 448), (770, 453, 772, 449), (778, 446, 779, 441)], "f4")
+    (756, 1, 727, 22), (749, 27, 723, 45), (787, 5, 755, 24), (797, 15, 767, 32), (790, 26, 760, 46), (787, 39, 762, 58), (774, 46, 751, 64),
+    (746, 36, 722, 55), (757, 61, 730, 81), (775, 81, 753, 102), (700, 85, 680, 99), (794, 85, 775, 95), (741, 95, 717, 112), (699, 110, 680, 117),
+    (712, 181, 694, 198), (736, 177, 718, 192), (810, 171, 798, 185), (799, 175, 782, 191), (825, 229, 810, 246), (831, 222, 818, 234),
+    (709, 220, 692, 227), (780, 237, 760, 246), (782, 193, 761, 210), (752, 242, 741, 253), (729, 215, 714, 229), (729, 270, 716, 277), (778, 280, 766, 287),
+    (735, 300, 723, 307), (779, 310, 771, 317), (745, 325, 736, 332), (723, 355, 716, 362), (765, 355, 758, 362), (717, 400, 711, 407), (757, 400, 745, 407),
+    (713, 430, 714, 439), (720, 438, 718, 447), (750, 450, 743, 455), (770, 453, 758, 456), (778, 446, 765, 448)], "f4")
 
 
-def sortir(R, a=45, b=86, t=(1.0771, 222.4, -8.3)):
+def sortir(R, a=45, b=86, t=(1.0771, 208.2, -1.0)):
     """La prise s'arrête au milieu de la pièce. Deux pas (images a à b) se répètent, chaque fois plus à droite et plus près, jusqu'à ce que la personne soit sortie.
-    t : agrandissement et décalage qui posent l'image a sur l'image b, mesurés sur les silhouettes. REPERES finit l'ajustement, point par point."""
+    t : agrandissement et décalage qui posent l'image a sur l'image b, calés sur le pied au sol, qui ne doit pas glisser. REPERES aligne le reste du corps, point par point.
+    a, b, t et REPERES sont mesurés sur la prise d'exemple : une autre prise demande les siens."""
     h, w = R[0].shape[0] // 4, R[0].shape[1]
     vides = (None, 0, 255, round(255 / 1.2))                                          # hors de l'image : personne, plein soleil, lumière entière
     x0, x1, y1 = 690, 840, 460                                                        # la place du corps sur l'image b
@@ -196,8 +198,8 @@ def sortir(R, a=45, b=86, t=(1.0771, 222.4, -8.3)):
         for k in range(n):
             if k == n - 1:
                 D = 0
-                if i is not None and i < 18:
-                    force = pas(18, 0, i) * pas(330, 260, Y) + pas(8, 0, i) * pas(260, 330, Y)      # les jambes bougent plus : elles rejoignent leur pose plus vite
+                if i is not None and i < 28:
+                    force = pas(28, 0, i) * pas(330, 260, Y) + pas(10, 0, i) * pas(260, 330, Y) * pas(425, 310, Y)      # les jambes rejoignent leur pose plus vite, et les pieds ne sont jamais déplacés
                     ou = Y, X - x0 - (torse(r) - depart) * t[0]
                     D = [force * map_coordinates(champ[..., c], ou, order=1, mode="nearest") for c in (1, 0)]
             Y, X = (Y - t[2]) / t[0], (X - t[1]) / t[0]
@@ -228,6 +230,8 @@ def sortir(R, a=45, b=86, t=(1.0771, 222.4, -8.3)):
 if __name__ == "__main__":
     piece(sys.argv[1])
     R = marche(*sys.argv[2:4], "--envers" in sys.argv)
+    if "--sortir" in sys.argv:
+        R = sortir(R)
     appuis(R)
     ecrire(R, "marche.mp4", ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "17"])
     ecrire(R, "marche.av1.mp4", ["-pix_fmt", "yuv420p10le", "-c:v", "libsvtav1", "-crf", "18", "-preset", "5", "-g", "240"])
