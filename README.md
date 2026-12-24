@@ -184,7 +184,7 @@ Ideas, not built yet. The rule is the same each time: separate the light from th
 - The product must be filmed in green. An existing photo of a red shirt will not work with this tool.
 - It changes colours, not materials: cotton stays cotton.
 - The walking clip was made in 720p and is softer than the rest.
-- Not yet tested on Safari or on a real phone.
+- Tested on WebKitGTK, an engine from the same family as Safari, but not on Safari itself nor on a real phone.
 - "En Route" is a made-up shop. The prices are placeholders and orders go nowhere.
 
 ## Licences

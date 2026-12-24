@@ -168,7 +168,7 @@ Des idées, pas encore construites. La règle reste la même : séparer la lumi�
 - L'article doit être filmé en vert. Une photo existante d'un pull rouge ne convient pas.
 - Il change la couleur, pas la matière : du coton reste du coton.
 - Le film de marche, fait en 720p, est plus doux que le reste.
-- Pas encore testé sur Safari ni sur un vrai téléphone.
+- Testé sur WebKitGTK, un moteur de la même famille que Safari, mais ni sur Safari lui-même ni sur un vrai téléphone.
 - « En Route » est une boutique inventée. Les prix sont provisoires et les commandes ne partent nulle part.
 
 ## Licences

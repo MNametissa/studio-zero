@@ -112,6 +112,7 @@ function montrer() {
 $('#sac').onclick = montrer; $('#panier').onclick = e => { if (e.target.id === 'panier') e.target.close(); };
 $('#volet').innerHTML = `<a href="#/">Accueil</a><a href="#/boutique">Boutique</a>${IDS.map(k => `<a href="#/p/${k}">${P[k].nom}</a>`).join('')}<p class="credits">Images et films générés par IA : cette personne n’existe pas, ces articles sont des modèles de démonstration.</p>`; $('#menu').onclick = () => { const o = $('#volet').hidden; $('#volet').hidden = !o; $('#menu').setAttribute('aria-expanded', o); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#volet').hidden) $('#menu').click(); });
 $('#ombre').src = ombre;
+for (const e of ['touchend', 'click']) addEventListener(e, () => { for (const { v } of Object.values(FILMS)) if (v.preload === 'auto' && v.paused) v.play().catch(() => {}); });      // un téléphone en économie d'énergie attend un toucher ; la boucle remet en pause ce qui n'est pas à l'écran
 
 // ---------- boucle ----------
 let avant = performance.now(), n = 0, temps = 0;

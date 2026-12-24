@@ -142,7 +142,9 @@ const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TR
 
 const film = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;
 const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
-let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); video.play().catch(() => {}); }, 1200); };
+const lancer = () => { if (video.paused && !document.hidden) video.play().catch(() => {}); };      // Safari refuse avant que la vidéo soit prête, et un téléphone en économie d'énergie attend un toucher
+video.preload = 'auto'; video.oncanplay = lancer; for (const e of ['touchend', 'click']) addEventListener(e, lancer);
+let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); lancer(); }, 1200); };
 let prete = -1, voir = [1, 1], posee;
 const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
      // v : le film de présentation donne ses propres images
@@ -176,7 +178,7 @@ cv.onclick = e => {      // la couleur touchée : moyenne d'un petit carré de l
   const x = (.5 + ((e.clientX - r.left) / r.width - .5) * voir[0]) * camera.videoWidth, y = (.5 + ((e.clientY - r.top) / r.height - .5) * voir[1]) * camera.videoHeight, d = k.getContext('2d'); d.imageSmoothingQuality = 'high'; d.drawImage(camera, x - n / 2, y - n / 2, n, n, 0, 0, 1, 1);
   const c = [...d.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255); if (Math.max(...c) - Math.min(...c) < .1) { $('#aide').textContent = 'Cet endroit est presque gris. Touche une couleur plus vive.'; return; } etat.cle = c; montrer();
 };
-document.addEventListener('visibilitychange', () => document.hidden ? video.pause() : video.play().catch(() => {}));
+document.addEventListener('visibilitychange', () => document.hidden ? video.pause() : lancer());
 montrer();      // les boutons d'abord, puis la pièce, puis la vidéo : chacun a toute la connexion pour lui
 for (const [i, b] of (await images).entries()) texture(i + 1, b); g.activeTexture(g.TEXTURE0); video.src = new URL(film, document.baseURI).href;
-video.play().catch(() => {}); boucle(); window.direct = { etat, image, video, montrer, SOLS }; window.pret = true;
+lancer(); boucle(); window.direct = { etat, image, video, montrer, SOLS }; window.pret = true;
