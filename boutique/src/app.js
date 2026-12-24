@@ -4,6 +4,7 @@ import { peindre, peintre, RVB, MAX } from './image.js';
 import { decoder, reserve } from './decode.js';
 import ombre from '../media/ombre.png';
 import vCapuche from '../media/capuche.mp4'; import vPas from '../media/pas.mp4'; import vEpaule from '../media/epaule.mp4';
+import iCapuche from '../media/capuche.webp'; import iPas from '../media/pas.webp'; import iEpaule from '../media/epaule.webp';      // première image de chaque film, montrée en attendant
 import fCapuche from '../media/capuche.json'; import fPas from '../media/pas.json'; import fEpaule from '../media/epaule.json';
 
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -23,7 +24,7 @@ let panier = []; try { panier = JSON.parse(localStorage.enroute || '[]').filter(
 
 // ---------- images réelles ----------
 for (const T of Object.values(TOURS)) { const B = b => source(b, 'image/webp'); T.grandes = reserve(T.vues.map(B), 4); T.legeres = reserve(T.petites.map(B), 16); T.grand = B(T.grand); T.zero = decoder(B(T.petites[0])).then(b => { T.zero = b; }); if (T.t) T.ips = T.n / 7; }
-const FILMS = Object.fromEntries(Object.entries({ capuche: [vCapuche, fCapuche], pas: [vPas, fPas], epaule: [vEpaule, fEpaule] }).map(([k, [b, J]]) => [k, { J, q: IDS.find(p => P[p].films.includes(k)), v: Object.assign(document.createElement('video'), { src: lien(b, 'video/mp4'), muted: true, loop: true, playsInline: true, preload: 'none' }) }]));      // chargé dès qu'il est à l'écran
+const FILMS = Object.fromEntries(Object.entries({ capuche: [vCapuche, fCapuche, iCapuche], pas: [vPas, fPas, iPas], epaule: [vEpaule, fEpaule, iEpaule] }).map(([k, [b, J, i]]) => [k, { J, i, q: IDS.find(p => P[p].films.includes(k)), v: Object.assign(document.createElement('video'), { src: lien(b, 'video/mp4'), muted: true, loop: true, playsInline: true, preload: 'none' }) }]));      // chargé dès qu'il est à l'écran
 const tour = (k, cv, i, o = {}) => {     // i avance à vitesse constante ; T.t dit quelle vue correspond à quel angle ; o.net : à l'arrêt ou de près, pleine définition
   const T = TOURS[k], A = 2 * T.n - 2; let sens = o.sens || 1; if (T.retour) { i = (i % A + A) % A; if (i > A - i) { i = A - i; sens = -sens; } }      // une personne tourne dans un sens, puis dans l'autre
   const u = ((i / T.n) % 1 + 1) % 1, z = o.zoom || 1, j = (T.t ? T.t.filter(x => x <= u + 0.3 / T.n).length - 1 : Math.round(u * T.n)) % T.n, voisine = d => (j + d + 2 * T.n) % T.n, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
@@ -104,17 +105,18 @@ $('#volet').innerHTML = `<a href="#/">Accueil</a><a href="#/boutique">Boutique</
 $('#ombre').src = ombre;
 
 // ---------- boucle ----------
-let avant = performance.now(), n = 0, temps = 0;
+let avant = performance.now(), n = 0, temps = 0, libre = false;
 function boucle(t) {
-  const dt = Math.min(0.05, (t - avant) / 1000), l = 1 - Math.exp(-dt * 7); avant = t; n++; if (!calme) temps += dt;
+  const dt = Math.min(0.05, (t - avant) / 1000), l = 1 - Math.exp(-dt * 7); avant = t; n++; if (!calme && libre) temps += dt;
   for (const k of IDS) { const e = etat[k], c = teinteDe(k, e.c); for (let i = 0; i < 3; i++) e.coul[i] += (c[i] - e.coul[i]) * l; }
   if (main && !$('.scene').classList.contains('sur')) {
     const m = main; if (m.libre) m.a += m.pret ? dt * TOURS[m.k].ips : 0; else if (!m.tient) { m.a += m.v; m.v *= Math.exp(-dt * 4); if (Math.abs(m.v) < 0.02) m.v = 0; }
     const q = 1 - Math.exp(-dt * 11); m.z += (m.vz - m.z) * q; m.x += (m.vx - m.x) * q; m.y += (m.vy - m.y) * q; m.pret = tour(m.k, $('#vue'), m.a, { zoom: m.z, x: m.x, y: m.y, net: !m.libre && Math.abs(m.v) < 0.1, sens: m.libre ? 1 : Math.sign(m.v) || 1 });
   }
   const vis = vues.filter(v => { const r = v.c.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }), utiles = new Set(vis.filter(v => v.c.clientWidth > 80).map(v => v.f));      // une vignette ne fait pas tourner son film
-  for (const [f, { v }] of Object.entries(FILMS)) if (utiles.has(f)) { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
-  vis.filter(v => v.f).forEach((v, i) => { const F = FILMS[v.f]; if (F.v.preload !== 'auto') { F.v.preload = 'auto'; F.v.load(); } const petit = v.c.clientWidth <= 80, cle = [petit || F.v.currentTime, ...etat[F.q].coul.map(x => x.toFixed(2))].join(); if (F.v.readyState < 2 || v.t === cle || petit && (n + i * 3) % 12) return; v.t = cle; peindre(v.c, F.v, { coul: etat[F.q].coul, ref: F.J.clair, ...(v.c.dataset.bas ? { bas: 1, miroir: 1 } : v.f === 'pas' ? { plein: 1 } : { bas: 1 }) }); });      // une personne est toujours entière : ni tête ni coude coupé
+  for (const [f, { v, t0 }] of Object.entries(FILMS)) if (utiles.has(f)) { if (v.paused && (v.readyState > 3 || t - t0 > 9000)) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  vis.filter(v => v.f).forEach((v, i) => { const F = FILMS[v.f]; if (F.v.preload !== 'auto') { F.v.preload = 'auto'; F.t0 = t; decoder(source(F.i, 'image/webp')).then(b => { F.fixe = b; F.v.load(); }); } const im = F.v.readyState < 2 ? F.fixe : F.v, petit = v.c.clientWidth <= 80, cle = [im === F.v, petit || F.v.currentTime, ...etat[F.q].coul.map(x => x.toFixed(2))].join(); if (!im || v.t === cle || petit && (n + i * 3) % 12) return; v.t = cle; peindre(v.c, im, { coul: etat[F.q].coul, ref: F.J.clair, ...(v.c.dataset.bas ? { bas: 1, miroir: 1 } : v.f === 'pas' ? { plein: 1 } : { bas: 1 }) }); });      // une personne est toujours entière : ni tête ni coude coupé
+  libre = [...utiles].every(f => !f || FILMS[f].v.readyState > 3);      // les vignettes attendent le film : sur une ligne lente, elles prenaient toute la place
   const ob = vis.filter(v => v.k); for (const v of ob) tour(v.k, v.c, v.c.clientWidth < 80 ? 0 : temps * TOURS[v.k].ips * 0.8);
   requestAnimationFrame(boucle);
 }

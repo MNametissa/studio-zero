@@ -19,7 +19,7 @@ const tours = { name: 'tours', setup(b) {
   });
 } };
 // en ligne, un film est une adresse et non des octets
-const films = { name: 'films', setup(b) { b.onLoad({ filter: /\.mp4$/ }, a => ({ contents: `export default ${JSON.stringify('media/' + a.path.split('/').pop())}` })); } };
+const films = { name: 'films', setup(b) { b.onLoad({ filter: /\.(mp4|webp)$/ }, a => ({ contents: `export default ${JSON.stringify('media/' + a.path.split('/').pop())}` })); } };
 
 const { outputFiles: [f] } = await build({ absWorkingDir: process.cwd(), entryPoints: ['src/app.js'], bundle: true, minify: true, write: false, format: 'esm', plugins: seul ? [tours] : [tours, films], loader: { '.webp': 'binary', '.mp4': 'binary', '.png': 'dataurl' } });
 const css = readFileSync('src/style.css', 'utf8').replace(/url\((media\/[^)]+woff2)\)/g, (_, p) => `url(data:font/woff2;base64,${readFileSync(p).toString('base64')})`);

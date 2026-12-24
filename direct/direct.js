@@ -99,9 +99,10 @@ const poser = (mode, s = SOLS[etat.sol], A) => {
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
 const video = Object.assign(document.createElement('video'), { src: new URL(film, document.baseURI).href, muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
+const fixe = Object.assign(document.createElement('canvas'), { width: piece.width, height: piece.height * 2, currentTime: -2 }); fixe.videoWidth = fixe.width; fixe.videoHeight = fixe.height; { const d = fixe.getContext('2d'); d.fillRect(0, 0, fixe.width, fixe.height); d.drawImage(piece, 0, 0); }      // la pièce vide, le temps que la vidéo arrive
 let prete = -1, voir = [1, 1];
 const image = () => {
-  const v = etat.camera ? camera : video; if (v.readyState < 2) return;
+  const v = etat.camera ? camera : video.readyState < 2 ? fixe : video;
   const r = Math.min(devicePixelRatio, 2) * Math.min(1, 1600 / innerWidth), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const f = (w / h) / (v.videoWidth / v.videoHeight * (etat.camera ? 1 : 2)); voir = [Math.min(1, f), Math.min(1, 1 / f)];
   if (prete !== v.currentTime) { prete = v.currentTime; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); g.generateMipmap(g.TEXTURE_2D); }
