@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Changer le sol d'une pièce, ou la couleur d'un objet filmé, pendant que la vidéo joue.">
+<link rel="icon" href="data:,">
+<title>Studio Zero, en direct</title>
+<style>/*POLICES*/
+:root{--noir:#0b0b0c;--gris:#5e6064}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:#e3e4e6;color:var(--noir);font:400 16px/1.4 Texte,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}a{color:inherit;text-decoration:none}:focus-visible{outline:2px solid var(--noir);outline-offset:3px;border-radius:10px}
+#vue{position:fixed;inset:0;width:100%;height:100%;display:block}.camera #vue{cursor:crosshair}
+header{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px clamp(16px,4vw,56px)}
+header a{font:700 24px/1 Titre,serif}
+.modes{display:flex;background:rgb(255 255 255/.86);border-radius:28px;padding:5px}.modes button{height:44px;padding:0 18px;border-radius:22px}body:not(.camera) #sol,.camera #cam{background:var(--noir);color:#fff}
+.bas{position:fixed;inset:auto 0 0;margin:auto;width:fit-content;max-width:calc(100vw - 24px);margin-bottom:max(18px,env(safe-area-inset-bottom));background:rgb(250 250 251/.9);backdrop-filter:blur(14px);border-radius:26px;padding:14px 16px}
+#sols{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:3px}#sols button{flex:none;width:92px;font-size:14px;color:var(--gris)}#sols canvas{display:block;width:64px;height:64px;border-radius:16px;margin:0 auto 5px;transition:.2s}
+#sols [aria-pressed=true]{color:var(--noir);font-weight:500}#sols [aria-pressed=true] canvas{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--noir)}.camera #sols,.camera .reglages label{display:none}
+.reglages{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;justify-content:center;margin-top:8px}.reglages label{display:flex;gap:10px;align-items:center;min-height:44px}
+#teintes{display:flex;flex-wrap:wrap;justify-content:center}.teinte{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.teinte::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14);transition:.2s}.teinte[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--noir)}.teinte:hover::before{transform:scale(1.12)}
+input[type=range]{accent-color:var(--noir);width:110px;height:30px}#aide:empty{display:none}#aide{text-align:center;margin-top:4px}
+.sans .bas{display:none}.sans::after{content:"Cette page a besoin de WebGL 2, absent de ce navigateur.";position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center}
+@media(min-width:1240px){body:not(.camera) .bas{display:flex;gap:18px;align-items:center;padding:8px 18px}.reglages{margin:0;flex-wrap:nowrap}#teintes{flex-wrap:nowrap}#sols{gap:4px}#sols button{width:74px;font-size:13px;white-space:nowrap}#sols canvas{width:50px;height:50px;border-radius:13px}.teinte{width:34px}.teinte::before{width:22px;height:22px}input[type=range]{width:84px}}
+@media(max-width:700px){header{padding:12px 16px}header a{font-size:20px}.modes button{padding:0 13px;font-size:15px}.bas{padding:12px 10px}#sols button{width:78px}.reglages{gap:2px 14px}input[type=range]{width:92px}.reglages label{font-size:15px}}
+</style>
+</head>
+<body>
+<canvas id="vue" role="img" aria-label="Une pièce filmée, dont le sol change en direct"></canvas>
+<header><a href="../">Studio Zero</a><div class="modes"><button id="sol">Le sol</button><button id="cam">Ta caméra</button></div></header>
+<div class="bas">
+  <div id="sols" role="group" aria-label="Sols"></div>
+  <div class="reglages"><div id="teintes" role="group" aria-label="Couleurs"></div><label>Taille <input id="taille" type="range" min=".5" max="2" step=".01" value="1"></label><label>Angle <input id="tourne" type="range" min="0" max="90" step="1" value="0"></label></div>
+  <p id="aide" aria-live="polite"></p>
+</div>
+<script type="module">/*CODE*/</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Filmer un article une seule fois, en vert, et le montrer dans toutes les couleurs, sous tous les angles, dans le navigateur.">
+<link rel="icon" href="data:,">
+<title>Studio Zero</title>
+<style>/*POLICES*/
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+body{background:#e3e4e6;color:#0b0b0c;font:400 18px/1.5 Texte,system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}h1,h2,.marque{font-family:Titre,serif;font-weight:700;line-height:1.04;text-wrap:balance}p{color:#4c4e52;max-width:58ch}img,video{display:block;max-width:100%}
+:focus-visible{outline:2px solid #0b0b0c;outline-offset:4px;border-radius:8px}
+header{position:absolute;z-index:2;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px clamp(18px,4vw,56px)}.marque{font-size:24px;text-decoration:none}
+.tete{display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse 60% 60% at 50% 45%,#fbfbfc,transparent 75%)}
+.tete img{align-self:center;width:max(100%,1000px);max-width:none;height:auto;margin-top:-40px;-webkit-mask:linear-gradient(#0000,#000 11%);mask:linear-gradient(#0000,#000 11%)}
+.tete div{padding:110px clamp(18px,4vw,56px) 34px;display:flex;flex-wrap:wrap;gap:24px 60px;justify-content:space-between;align-items:end}
+h1{font-size:clamp(42px,6vw,88px);max-width:12ch}.liens{display:flex;flex-wrap:wrap;gap:12px}
+.liens a{display:inline-flex;align-items:center;min-height:54px;padding:0 26px;border-radius:27px;text-decoration:none;font-weight:500;background:#fff;transition:.2s}.liens a:first-child{background:#0b0b0c;color:#fff}.liens a:hover{padding:0 32px}
+section{padding:clamp(56px,8vw,120px) clamp(18px,4vw,56px);max-width:1440px;margin:auto}h2{font-size:clamp(34px,4.6vw,64px);max-width:16ch;margin-bottom:18px}
+.large{overflow-x:auto;margin-top:34px;border-radius:22px}.large img{min-width:860px;width:100%;height:auto;mix-blend-mode:multiply}
+.deux{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:center}.deux img{border-radius:22px;width:100%}.deux .liens{margin-top:26px}
+footer{padding:40px clamp(18px,4vw,56px);display:flex;flex-wrap:wrap;gap:10px 40px;justify-content:space-between;font-size:16px}
+@media(max-width:800px){.deux{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><a class="marque" href="./">Studio Zero</a><a href="https://github.com/MNametissa/studio-zero">Code source</a></header>
+<div class="tete">
+  <div><h1>Filmé une fois. Toutes les couleurs.</h1><nav class="liens"><a href="boutique/">Entrer dans la boutique</a><a href="direct/">Changer le sol en direct</a></nav></div>
+  <img src="media/couverture.webp" width="2000" height="960" alt="Un homme dans un seul sweat, montré en sept couleurs et sous sept angles">
+</div>
+<section>
+  <h2>La couleur est retirée, pas repeinte</h2>
+  <p>L’article est filmé en vert vif. Chaque pixel est coupé en deux : la part de tissu, et le reste. La page rend au tissu la couleur choisie. Le vert n’est plus nulle part, il ne peut donc pas en rester.</p>
+  <div class="large"><img src="media/methode.webp" width="2946" height="760" loading="lazy" alt="La photo verte, le reste, le contour, la part de tissu et le résultat en bleu nuit"></div>
+</section>
+<section class="deux">
+  <a href="direct/"><img src="media/sols.webp" loading="lazy" alt="La même pièce sur un damier, un parquet, des carreaux de ciment et de la terre cuite"></a>
+  <div><h2>Le même calcul, en direct</h2><p>Un homme traverse la pièce. Le sol change sous ses pieds, son ombre et le soleil restent. Ta caméra marche aussi : l’image ne quitte pas ton appareil.</p><nav class="liens"><a href="direct/">Essayer</a></nav></div>
+</section>
+<footer><span>Les personnes, les articles et la pièce sont générés par des modèles d’IA. En Route est une boutique inventée.</span><a href="https://github.com/MNametissa/studio-zero">Code et explications sur GitHub</a></footer>
+</body>
+</html>

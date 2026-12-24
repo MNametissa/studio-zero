@@ -1,0 +1,9 @@
+node_modules
+public
+boutique.html
+machine/modele
+*.suivi.npz
+__pycache__
+.venv
+.env
+film/images

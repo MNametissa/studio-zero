@@ -1,0 +1,18 @@
+{
+  "name": "studio-zero",
+  "version": "1.0.0",
+  "description": "Film it once in green, show it in any colour. Real footage, recolourable in the browser.",
+  "license": "MIT",
+  "type": "module",
+  "repository": "github:MNametissa/studio-zero",
+  "scripts": {
+    "build": "node site/construire.mjs",
+    "single": "node boutique/construire.mjs --seul",
+    "serve": "node serveur.mjs",
+    "test": "node boutique/essai.mjs && node direct/essai.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "puppeteer-core": "24.43.1"
+  }
+}
