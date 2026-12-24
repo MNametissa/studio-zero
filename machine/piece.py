@@ -8,6 +8,7 @@ from multiprocessing import get_context
 import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, gaussian_filter, gaussian_filter1d, grey_closing, label, map_coordinates
+from scipy.interpolate import RBFInterpolator
 from studio import pas
 from suivi import lire, lum
 
@@ -168,40 +169,50 @@ def marche(video, suivi, envers):
     return sortir(R)
 
 
+# Les mêmes points du corps (x, y) sur l'image où la marche se coupe, puis sur celle qui la reprend : visage, col, manches, mains, chemise, jambes, pied.
+REPERES = np.array([
+    (756, 1, 741, 15), (749, 27, 737, 38), (787, 5, 769, 17), (797, 15, 781, 25), (790, 26, 774, 39), (787, 39, 776, 51), (774, 46, 765, 57),
+    (746, 36, 736, 48), (757, 61, 744, 74), (775, 81, 767, 95), (700, 85, 694, 92), (794, 85, 789, 88), (741, 95, 731, 105), (699, 110, 694, 110),
+    (712, 181, 708, 191), (736, 177, 732, 185), (810, 171, 812, 178), (799, 175, 796, 184), (825, 229, 824, 239), (831, 222, 832, 227),
+    (709, 220, 706, 220), (780, 237, 774, 239), (782, 193, 775, 203), (752, 242, 755, 246), (729, 215, 728, 222), (729, 270, 730, 270), (778, 280, 780, 280),
+    (735, 300, 737, 300), (779, 310, 785, 310), (745, 325, 750, 325), (723, 355, 730, 355), (765, 355, 772, 355), (717, 400, 725, 400), (757, 400, 759, 400),
+    (713, 430, 728, 432), (720, 438, 732, 440), (750, 450, 757, 448), (770, 453, 772, 449), (778, 446, 779, 441)], "f4")
+
+
 def sortir(R, a=45, b=86, t=(1.0771, 222.4, -8.3)):
     """La prise s'arrête au milieu de la pièce. Deux pas (images a à b) se répètent, chaque fois plus à droite et plus près, jusqu'à ce que la personne soit sortie.
-    t : agrandissement et décalage qui posent l'image a sur l'image b, mesurés sur les silhouettes."""
+    t : agrandissement et décalage qui posent l'image a sur l'image b, mesurés sur les silhouettes. REPERES finit l'ajustement, point par point."""
     h, w = R[0].shape[0] // 4, R[0].shape[1]
     vides = (None, 0, 255, round(255 / 1.2))                                          # hors de l'image : personne, plein soleil, lumière entière
+    x0, x1, y1 = 690, 840, 460                                                        # la place du corps sur l'image b
+    gy, gx = np.mgrid[0:y1, x0:x1].astype("f4")
+    champ = RBFInterpolator(REPERES[:, :2], REPERES[:, 2:] - REPERES[:, :2], smoothing=20)(np.stack([gx.ravel(), gy.ravel()], 1)).reshape(y1, x1 - x0, 2)
+    torse = lambda r: np.average(np.arange(w), weights=r[h + 90:h + 200, :, 0].astype("f8").sum(0) + 1e-6)
+    depart = torse(R[a])
 
-    def poser(r, n, penche=0):
-        """L'image r, n fois plus loin. penche : décalage de chaque ligne, dans l'image de départ."""
-        s, x, y = 1, 0, 0
-        for _ in range(n):
-            s, x, y = s * t[0], x * t[0] + t[1], y * t[0] + t[2]
+    def poser(r, n, i=None):
+        """L'image r, n fois plus loin. i : images écoulées depuis la reprise ; le corps part de la pose coupée et rejoint la sienne en douceur."""
         Y, X = np.mgrid[:h, :w].astype("f4")
-        Y, X = (Y - y) / s, (X - x) / s
-        Z = X - (np.interp(Y[:, 0], np.arange(h), penche)[:, None] if np.ndim(penche) else 0)
+        for k in range(n):
+            if k == n - 1:
+                D = 0
+                if i is not None and i < 18:
+                    force = pas(18, 0, i) * pas(330, 260, Y) + pas(8, 0, i) * pas(260, 330, Y)      # les jambes bougent plus : elles rejoignent leur pose plus vite
+                    ou = Y, X - x0 - (torse(r) - depart) * t[0]
+                    D = [force * map_coordinates(champ[..., c], ou, order=1, mode="nearest") for c in (1, 0)]
+            Y, X = (Y - t[2]) / t[0], (X - t[1]) / t[0]
+        corps = (Y + D[0] / t[0], X + D[1] / t[0]) if n and np.ndim(D) else (Y, X)
         L = []
         for k, v in enumerate(vides):
-            m, ou = r[k * h:(k + 1) * h].astype("f4"), (Y, Z if k < 2 else X)
-            c = [map_coordinates(m[..., i], ou, order=3 if k < 2 else 1, mode="nearest" if v is None else "constant", cval=v or 0) for i in range(3 if k == 0 else 1)]
+            m = r[k * h:(k + 1) * h].astype("f4")
+            c = [map_coordinates(m[..., q], corps if k < 2 else (Y, X), order=3 if k < 2 else 1, mode="nearest" if v is None else "constant", cval=v or 0) for q in range(3 if k == 0 else 1)]
             L.append(np.stack(c * (3 if k else 1), -1))
         return np.clip(np.concatenate(L), 0, 255)
-
-    def milieu(m):
-        """Le milieu de la silhouette, ligne par ligne."""
-        m = m[h:2 * h, :, 0].astype("f4")
-        n, x = m.sum(1), np.arange(h)
-        ok = n > 2000
-        return np.interp(x, x[ok], (m[ok] * np.arange(w)).sum(1) / n[ok])
-    ecart = gaussian_filter1d(milieu(R[b]) - milieu(poser(R[a], 1)), 14)
-    ecart = np.interp(np.arange(h) * t[0] + t[2], np.arange(h), ecart) / t[0]         # le buste n'est pas incliné pareil : on le redresse en douceur, sur deux tiers de seconde
     F = list(R[:b])
     for k in range(400):
         n, i = k // (b - a) + 1, k % (b - a)
-        r = poser(R[a + i], n, ecart * (1 - pas(0, 16, i)))
-        x = pas(-1, 4, i)
+        r = poser(R[a + i], n, i)
+        x = pas(-1, 5, i)
         if x < 1:
             v = poser(R[b + i], n - 1)                                                # fondu de la couleur et de l'ombre, jamais du contour : deux silhouettes feraient un fantôme
             y = 1 - (1 - x) * (v[h:2 * h] / 255) ** 6                                 # au bord, la couleur neuve seule

@@ -140,17 +140,18 @@ const poser = (mode, s = SOLS[etat.sol], A) => {
 };
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
-const film = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;
+const film = !navigator.userAgent.includes('Firefox') && document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;      // Firefox convertit l'AV1 en 10 bits deux fois plus lentement
 const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 const lancer = () => { if (video.paused && !document.hidden) video.play().catch(() => {}); };      // Safari refuse avant que la vidéo soit prête, et un téléphone en économie d'énergie attend un toucher
 video.preload = 'auto'; video.addEventListener('canplay', lancer, { once: true }); for (const e of ['touchend', 'click']) addEventListener(e, lancer);
 let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); lancer(); }, 1200); };
-let prete = -1, voir = [1, 1], posee;
+let prete = -1, voir = [1, 1], posee, vue = null;      // vue : l'instant de la dernière image arrivée ; l'envoyer une seule fois évite la moitié du travail
+const guetter = () => video.requestVideoFrameCallback?.((_, m) => { vue = m.mediaTime; guetter(); }); guetter();
 const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
      // v : le film de présentation donne ses propres images
   const r = Math.min(devicePixelRatio, 2) * Math.min(1, 1600 / innerWidth), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const f = (w / h) / (etat.camera && la ? v.videoWidth / v.videoHeight : 16 / 9); voir = [Math.min(1, f), Math.min(1, 1 / f)];
-  if (la && prete !== v.currentTime) { prete = v.currentTime; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); } g.uniform1i(U.avec, la); if (!etat.camera && la) g.uniform2fv(U.appui, appuis[Math.round((v.image ?? v.currentTime * 24)) % appuis.length]);
+  const t = v === video && !v.paused && vue !== null ? vue : v.currentTime; if (la && prete !== t) { prete = t; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); } g.uniform1i(U.avec, la); if (!etat.camera && la) g.uniform2fv(U.appui, appuis[Math.round(v.image ?? t * 24) % appuis.length]);
   g.uniform2fv(U.cadre, voir); const cle = [w, h, etat.sol, etat.taille, etat.tourne, etat.A].join();
   if (!etat.camera && cle !== posee) {
     posee = cle; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, POSE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, null);
