@@ -118,7 +118,7 @@ const texture = (i, image) => {
   if (image) g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, image);
   if (i === 1) { g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); }      // un reflet flou lit la pièce en plus petit
 };
-for (const [i, b] of (await Promise.all([vide, lumiere].map(u => charger(u).then(createImageBitmap)))).entries()) texture(i + 1, b);
+const images = Promise.all([vide, lumiere].map(u => charger(u).then(createImageBitmap)));
 texture(3); const POSE = g.getParameter(g.TEXTURE_BINDING_2D), cible = g.createFramebuffer(); texture(0); g.uniform1i(U.vide, 1); g.uniform1i(U.sol, 2); g.uniform1i(U.pose, 3);
 
 // nom, motif, taille du carreau (m), couleurs A et B, joint, brillant
@@ -134,7 +134,7 @@ const poser = (mode, s = SOLS[etat.sol], A) => {
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
 const film = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;
-const video = Object.assign(document.createElement('video'), { src: new URL(film, document.baseURI).href, muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
+const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); video.play().catch(() => {}); }, 1200); };
 let prete = -1, voir = [1, 1], posee;
 const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
@@ -145,7 +145,9 @@ const image = (v = etat.camera ? camera : video) => { const la = v.readyState ==
   g.uniform2fv(U.cadre, voir); const cle = [w, h, etat.sol, etat.taille, etat.tourne, etat.A].join();
   if (!etat.camera && cle !== posee) {
     posee = cle; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, POSE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, null);
-    g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, POSE, 0); poser(3, SOLS[etat.sol], etat.A); tracer(w, h); g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, POSE); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
+    g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, POSE, 0); poser(3, SOLS[etat.sol], etat.A); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST);
+    for (let y = 0; y < h; y += 48) { g.scissor(0, y, w, 48); g.drawArrays(g.TRIANGLES, 0, 3); g.flush(); }      // par bandes : un seul grand dessin bloque une carte graphique modeste
+    g.disable(g.SCISSOR_TEST); g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, POSE); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
   }
   poser(etat.camera ? 1 : 0, SOLS[etat.sol], etat.camera ? etat.teinte : etat.A); g.uniform3fv(U.cle, etat.cle || [.5, .5, .5]); tracer(w, h);
 };
@@ -168,4 +170,6 @@ cv.onclick = e => {      // la couleur touchée : moyenne d'un petit carré de l
   const c = [...d.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255); if (Math.max(...c) - Math.min(...c) < .1) { $('#aide').textContent = 'Cet endroit est presque gris. Touche une couleur plus vive.'; return; } etat.cle = c; montrer();
 };
 document.addEventListener('visibilitychange', () => document.hidden ? video.pause() : video.play().catch(() => {}));
-video.play().catch(() => {}); montrer(); boucle(); window.direct = { etat, image, video, montrer, SOLS }; window.pret = true;
+montrer();      // les boutons d'abord, puis la pièce, puis la vidéo : chacun a toute la connexion pour lui
+for (const [i, b] of (await images).entries()) texture(i + 1, b); g.activeTexture(g.TEXTURE0); video.src = new URL(film, document.baseURI).href;
+video.play().catch(() => {}); boucle(); window.direct = { etat, image, video, montrer, SOLS }; window.pret = true;
