@@ -7,7 +7,7 @@ import json, os, subprocess, sys
 from multiprocessing import get_context
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, gaussian_filter, gaussian_filter1d, grey_closing, label
+from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, gaussian_filter, gaussian_filter1d, grey_closing, label, map_coordinates
 from studio import pas
 from suivi import lire, lum
 
@@ -165,10 +165,53 @@ def marche(video, suivi, envers):
         R = list(ex.imap(etages, range(n)))
     for r, d in zip(R, gaussian_filter1d(np.stack([r[3 * h:, :, 0] for r in R]).astype("f4"), 1.2, axis=0)):      # la lumière diffuse ne tremble pas
         r[3 * h:] = (d + .5).astype("u1")[..., None]
-    vierge = R[-1].copy()                                                             # la boucle : la personne s'efface, la pièce reste vide un instant
-    vierge[h:] = R[0][h:]
-    vierge[h:2 * h] = 0
-    return R + [u8((R[-1] * (1 - x) + vierge * x) / 255) for x in pas(0, 1, np.arange(1, 15) / 14)] + [vierge] * 12
+    return sortir(R)
+
+
+def sortir(R, a=45, b=86, t=(1.0771, 222.4, -8.3)):
+    """La prise s'arrête au milieu de la pièce. Deux pas (images a à b) se répètent, chaque fois plus à droite et plus près, jusqu'à ce que la personne soit sortie.
+    t : agrandissement et décalage qui posent l'image a sur l'image b, mesurés sur les silhouettes."""
+    h, w = R[0].shape[0] // 4, R[0].shape[1]
+    vides = (None, 0, 255, round(255 / 1.2))                                          # hors de l'image : personne, plein soleil, lumière entière
+
+    def poser(r, n, penche=0):
+        """L'image r, n fois plus loin. penche : décalage de chaque ligne, dans l'image de départ."""
+        s, x, y = 1, 0, 0
+        for _ in range(n):
+            s, x, y = s * t[0], x * t[0] + t[1], y * t[0] + t[2]
+        Y, X = np.mgrid[:h, :w].astype("f4")
+        Y, X = (Y - y) / s, (X - x) / s
+        Z = X - (np.interp(Y[:, 0], np.arange(h), penche)[:, None] if np.ndim(penche) else 0)
+        L = []
+        for k, v in enumerate(vides):
+            m, ou = r[k * h:(k + 1) * h].astype("f4"), (Y, Z if k < 2 else X)
+            c = [map_coordinates(m[..., i], ou, order=3 if k < 2 else 1, mode="nearest" if v is None else "constant", cval=v or 0) for i in range(3 if k == 0 else 1)]
+            L.append(np.stack(c * (3 if k else 1), -1))
+        return np.clip(np.concatenate(L), 0, 255)
+
+    def milieu(m):
+        """Le milieu de la silhouette, ligne par ligne."""
+        m = m[h:2 * h, :, 0].astype("f4")
+        n, x = m.sum(1), np.arange(h)
+        ok = n > 2000
+        return np.interp(x, x[ok], (m[ok] * np.arange(w)).sum(1) / n[ok])
+    ecart = gaussian_filter1d(milieu(R[b]) - milieu(poser(R[a], 1)), 14)
+    ecart = np.interp(np.arange(h) * t[0] + t[2], np.arange(h), ecart) / t[0]         # le buste n'est pas incliné pareil : on le redresse en douceur, sur deux tiers de seconde
+    F = list(R[:b])
+    for k in range(400):
+        n, i = k // (b - a) + 1, k % (b - a)
+        r = poser(R[a + i], n, ecart * (1 - pas(0, 16, i)))
+        x = pas(-1, 4, i)
+        if x < 1:
+            v = poser(R[b + i], n - 1)                                                # fondu de la couleur et de l'ombre, jamais du contour : deux silhouettes feraient un fantôme
+            y = 1 - (1 - x) * (v[h:2 * h] / 255) ** 6                                 # au bord, la couleur neuve seule
+            r[:h], r[2 * h:] = v[:h] * (1 - y) + r[:h] * y, v[2 * h:] * (1 - x) + r[2 * h:] * x
+        F.append((r + .5).astype("u1"))
+        if F[-1][h:2 * h].max() < 8:
+            break
+    vierge = F[-1].copy()
+    vierge[h:2 * h], vierge[2 * h:3 * h], vierge[3 * h:] = vides[1:]
+    return F + [vierge] * 10
 
 
 if __name__ == "__main__":

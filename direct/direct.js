@@ -143,7 +143,7 @@ const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TR
 const film = document.createElement('video').canPlayType('video/mp4; codecs="av01.0.12M.10"') === 'probably' ? marcheAv1 : marche;
 const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true }), camera = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
 const lancer = () => { if (video.paused && !document.hidden) video.play().catch(() => {}); };      // Safari refuse avant que la vidéo soit prête, et un téléphone en économie d'énergie attend un toucher
-video.preload = 'auto'; video.oncanplay = lancer; for (const e of ['touchend', 'click']) addEventListener(e, lancer);
+video.preload = 'auto'; video.addEventListener('canplay', lancer, { once: true }); for (const e of ['touchend', 'click']) addEventListener(e, lancer);
 let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); lancer(); }, 1200); };
 let prete = -1, voir = [1, 1], posee;
 const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
