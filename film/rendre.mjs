@@ -34,5 +34,6 @@ for (let i = opt('de', 0); i < fin; i += opt('pas', 1)) {
 }
 await b.close(); s.fermer(); console.log(n, 'images en', Math.round((Date.now() - t0) / 1000), 's');
 if (!brut && readdirSync(R).length >= total) {
-  mkdirSync('docs/film', { recursive: true }); ff('-framerate', '24', '-i', `${R}/%04d.jpg`, '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-movflags', '+faststart', 'docs/film/studio-zero.mp4'); console.log('docs/film/studio-zero.mp4');
+  mkdirSync('docs/film', { recursive: true }); ff('-framerate', '24', '-i', `${R}/%04d.jpg`, '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-movflags', '+faststart', 'docs/film/studio-zero.mp4'); ff('-framerate', '24', '-i', `${R}/%04d.jpg`, '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libsvtav1', '-preset', '5', '-crf', '32', '-svtav1-params', 'film-grain=6', '-pix_fmt', 'yuv420p10le', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-movflags', '+faststart', 'docs/film/studio-zero.av1.mp4');      // trois fois plus léger, pour les connexions lentes
+  console.log('docs/film/studio-zero.mp4');
 }
