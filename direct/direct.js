@@ -5,18 +5,26 @@ import marcheAv1 from './media/marche.av1.mp4';
 import vide from './media/piece.webp';
 import lumiere from './media/sol.webp';
 import appuis from './media/appuis.json';
+import chene from './media/chene.webp';
+import marbre from './media/marbre.webp';
+import terre from './media/terre.webp';
+import enduit from './media/enduit.webp';
 
 const $ = s => document.querySelector(s), RVB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const cv = $('#vue'), g = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
 if (!g) { document.body.classList.add('sans'); throw Error('WebGL 2 indisponible'); }
 
 const CODE = `#version 300 es
-precision highp float;
-in vec2 u; out vec4 o; uniform sampler2D t, vide, sol, pose; uniform bool avec; uniform int mode, motif; uniform vec3 A, B, J, cle; uniform vec2 cadre, appui; uniform float taille, tourne, brillant;
+precision highp float; precision highp sampler2DArray;
+in vec2 u; out vec4 o; uniform sampler2D t, vide, sol, pose; uniform sampler2DArray pieces; uniform float couches; uniform bool avec; uniform int mode, motif; uniform vec3 A, B, J, cle; uniform vec2 cadre, appui; uniform float taille, tourne, brillant;
 vec2 penche=vec2(0); float px=.001;                                                                       // taille d'un pixel sur le sol, en mètres
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+vec2 gx=vec2(0),gy=vec2(0);                                                               // un pas d'image, en mètres sur le sol
+vec3 piece(vec2 p,vec2 e,vec2 id,vec2 a,vec2 b){                                          // une vraie pièce, tirée au hasard dans les photos et posée dans l'un ou l'autre sens ; e : sa taille en mètres ; rend l'écart à la couleur moyenne
+  vec2 s=vec2(h(id+61.),h(id+67.)); s=mix(vec2(1),vec2(-1),step(.5,s)); return textureGrad(pieces,vec3((p-.5)*s+.5,floor(h(id+53.)*couches*.9999)),a/e*s,b/e*s).rgb*1.5;
+}
 float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
 
 // un point du sol, en mètres -> couleur du carreau ; a : reflet propre à ce carreau (0 dans un joint)
@@ -28,23 +36,24 @@ vec4 carreau(vec2 m){
     else{l=vec2(mod(q.y-floor(q.x),2.*N)-1.,fract(q.x));id=vec2(floor((q.y-floor(q.x))/(2.*N))+71.,floor(q.x)+37.);}
     d=min(min(l.x,N-l.x),min(l.y,1.-l.y))*w; vers=min(l.x,N-l.x)<min(l.y,1.-l.y)?vec2(sign(l.x-N*.5),0):vec2(0,sign(l.y-.5)); if(r>=N)vers=vers.yx; biseau=.0018; onde=.5; vec2 s=l*w+h(id)*90.;
     float v=fbm(vec2(s.x*3.,s.y*46.)+fbm(s*vec2(4.,14.))*1.6),f=fbm(vec2(s.x*14.,s.y*420.)); c=mix(A,B,.15+.55*smoothstep(.25,.8,v))*(.9+.2*f);
+    if(couches>0.){bool t=r>=N; var=.13; c=mix(A,B,.18)*piece(l/vec2(N,1),vec2(N,1)*w,id,t?gx.yx:gx,t?gy.yx:gy);}
   } else if(motif==3){                                                                 // hexagones
     vec2 q=m/T,k=vec2(1.,1.7320508),a=mod(q,k)-k*.5,b=mod(q-k*.5,k)-k*.5,z=dot(a,a)<dot(b,b)?a:b; id=q-z; vers=abs(z.x)>dot(abs(z),k*.5)?vec2(sign(z.x),0):sign(z)*k*.5; z=abs(z); d=(.5-max(dot(z,k*.5),z.x))*T;
-    id=floor(id*2.+.5); c=h(id)<.22?B:A;
+    id=floor(id*2.+.5); c=h(id)<.22?B:A; if(couches>0.)c*=piece(.5+(q-floor(q+.5))*.5,vec2(T*2.),id,gx,gy);
   } else {
-    vec2 q=m/T; if(motif==5)q.x+=.5*mod(floor(q.y),2.); id=floor(q); l=fract(q); d=min(min(l.x,1.-l.x),min(l.y,1.-l.y))*T; vers=min(l.x,1.-l.x)<min(l.y,1.-l.y)?vec2(sign(l.x-.5),0):vec2(0,sign(l.y-.5));
-    if(motif==1)c=mod(id.x+id.y,2.)<1.?A:B;
+    vec2 D=vec2(T,motif==5?T*.5:T),q=m/D,bord; if(motif==5)q.x+=.5*mod(floor(q.y),2.); id=floor(q); l=fract(q); bord=min(l,1.-l)*D; d=min(bord.x,bord.y); vers=bord.x<bord.y?vec2(sign(l.x-.5),0):vec2(0,sign(l.y-.5)); vec3 vrai=couches>0.&&motif!=1?piece(l,D,id,gx,gy):vec3(1);
+    if(motif==1){bool noir=mod(id.x+id.y,2.)>=1.; c=noir?B:A; if(couches>0.){vrai=piece(vec2(l.x*.5+.5*step(.5,h(id+71.)),l.y),D*vec2(2,1),id,gx,gy); c=noir?B+1.2*max(.985-lum(vrai),0.)*vec3(1,.98,.94):A*vrai;}}      // marbre : veines sombres sur le blanc, claires sur le noir
     if(motif==4){                                                                      // carreau de ciment : arcs, losange, petite croix
       vec2 z=abs(l-.5); float e=.012,arc=length(vec2(.5)-z); var=.05;
       float x=smoothstep(e,-e,abs(arc-.36)-.045); x=max(x,smoothstep(e,-e,arc-.16)); x=max(x,smoothstep(e,-e,abs(z.x+z.y-.27)-.03)); x=max(x,smoothstep(e,-e,max(min(z.x,z.y)-.02,max(z.x,z.y)-.13)));
-      c=mix(A,B,x*(.93+.07*fbm(m*60.)));
+      c=mix(A,B,x*(.93+.07*fbm(m*60.)))*vrai;
     }
     if(motif==5){                                                                      // marbre
       vec2 p=m*1.5+h(id)*40.; vec2 w=vec2(fbm(p*1.3),fbm(p*1.3+7.)); float v=abs(fbm(p*1.1+w*2.4)-.5),fin=abs(fbm(p*2.7+w*3.)-.5); joint=.0008; var=.02;
-      c=mix(A,B,.5*pow(smoothstep(.05,.0,v),1.6)*smoothstep(.3,.7,w.x)+.22*smoothstep(.014,.0,fin)*smoothstep(.4,.7,w.y)+.13*smoothstep(.3,.75,fbm(p*1.7+w)));
+      c=mix(A,B,.5*pow(smoothstep(.05,.0,v),1.6)*smoothstep(.3,.7,w.x)+.22*smoothstep(.014,.0,fin)*smoothstep(.4,.7,w.y)+.13*smoothstep(.3,.75,fbm(p*1.7+w))); if(couches>0.)c=A*vrai;
     }
     if(motif==5)biseau=.0015; if(motif==6){float v=fbm(m*26.+h(id)*30.); var=.2;joint=.0016;biseau=.006;onde=.9;c=mix(A,B,.75*h(id+3.)*v+.25*smoothstep(.5,.8,v))*(.92+.22*smoothstep(.0,.012,d)*fbm(m*9.+h(id)*50.)); c+=.05*smoothstep(.004,.001,d);}      // zellige : émail inégal, usé au bord
-    if(motif==0){vec2 p=m+h(id)*20.; var=.1; c*=.80+.34*fbm(p*6.)+.10*fbm(p*40.); c=mix(c,c*vec3(1.08,1.12,1.18),smoothstep(.5,.75,fbm(p*3.+9.))); c*=1.-.14*smoothstep(.72,.85,n(p*260.)); }      // terre cuite : cuisson inégale, grains
+    if(motif==0&&couches>0.){var=.15;c*=vrai*mix(vec3(1.05,.96,.90),vec3(.95,1.05,1.12),h(id+7.));} else if(motif==0){vec2 p=m+h(id)*20.; var=.1; c*=.80+.34*fbm(p*6.)+.10*fbm(p*40.); c=mix(c,c*vec3(1.08,1.12,1.18),smoothstep(.5,.75,fbm(p*3.+9.))); c*=1.-.14*smoothstep(.72,.85,n(p*260.)); }      // terre cuite : cuisson inégale, grains
   }
   float fin=min(1.,joint/(px*.6)); joint=max(joint,px*.6);                             // un joint plus fin qu'un pixel pâlit au lieu de se couper en pointillés
   float ton=h(id+11.); c*=1.+var*(ton-.5)*2.; c*=.985+.03*n(m*900.);
@@ -56,7 +65,7 @@ vec2 plan(vec2 q){                                                              
   float y=max((q.y-.2222)*.5625,.02),a=.5603+tourne; vec2 s=vec2(q.x-.5,1.1055)/y*.85; return mat2(cos(a),sin(a),-sin(a),cos(a))*s;
 }
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
-vec4 lisse(vec2 m,vec2 dx,vec2 dy){vec4 s=vec4(0);vec2 e=vec2(0);px=min(length(dx),length(dy));for(int i=0;i<4;i++)for(int j=0;j<6;j++){vec4 c=carreau(m+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5));s+=vec4(lin(clamp(c.rgb,0.,1.)),c.a);e+=penche;}penche=e/24.;return s/24.;}
+vec4 lisse(vec2 m,vec2 dx,vec2 dy){vec4 s=vec4(0);vec2 e=vec2(0);px=min(length(dx),length(dy));gx=dx/4.;gy=dy/6.;for(int i=0;i<4;i++)for(int j=0;j<6;j++){vec4 c=carreau(m+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5));s+=vec4(lin(clamp(c.rgb,0.,1.)),c.a);e+=penche;}penche=e/24.;return s/24.;}
 vec4 etage(sampler2D s,float n,float i,vec2 q){float b=.6*n/float(textureSize(s,0).y);return texture(s,vec2(q.x,(i+clamp(q.y,b,1.-b))/n));}      // les couches sont empilées dans une seule image
 vec3 ecran(vec3 c){return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
 float rasant(vec2 q){float y=max((q.y-.2222)*.5625,.01),c=y/sqrt(y*y+1.2222+(q.x-.5)*(q.x-.5));return .04+.96*pow(1.-c,5.);}      // plus on regarde de biais, plus un sol fait miroir (Fresnel)
@@ -74,8 +83,12 @@ vec3 reflet(vec2 z,vec2 v,float net){                                           
 vec3 doux(vec3 c){return mix(c,.55+.45*(1.-exp(-(c-.55)/.45)),step(.55,c));}          // une forte lumière s'arrondit vers le blanc au lieu de se couper
 
 void main(){
+#ifdef SOL
   if(mode==2){vec2 m=(u-.5)*cadre;o=vec4(ecran(lisse(m,dFdx(m),dFdy(m)).rgb),1);return;}      // vignette, vue de dessus
-  vec2 q=.5+(u-.5)*cadre; vec3 p=texture(t,q).rgb;
+#endif
+  vec2 q=.5+(u-.5)*cadre;
+#ifndef SOL
+  vec3 p=texture(t,q).rgb;
   if(mode==1){                                                                         // caméra : la couleur touchée
     float lk=max(lum(cle),.05); vec3 F=cle/lk,f=F-1.,c=p-lum(p); if(dot(f,f)<1e-3){o=vec4(p,1);return;}      // rien n'est encore touché
  vec2 e=1.5/vec2(textureSize(t,0)); vec3 c2=vec3(0);
@@ -85,16 +98,19 @@ void main(){
     float k=s/lk,L=lum(A); k*=pow(max(k,.3),-.4*smoothstep(.3,.7,L));
     o=vec4(min(r+A*k,1.),1);return;
   }
-  if(mode==3){                                                                         // le carrelage ne bouge pas : dessiné une fois, à chaque changement ; couleur, et reflet dans la transparence
-    vec2 dx=dFdx(q),dy=dFdy(q),W=plan(q); px=min(length(dFdx(W)),length(dFdy(W))); vec3 s=vec3(0); float R=0.;
+#else
+  {                                                                         // le carrelage ne bouge pas : dessiné une fois, à chaque changement ; couleur, et reflet dans la transparence
+    vec2 dx=dFdx(q),dy=dFdy(q),W=plan(q); px=min(length(dFdx(W)),length(dFdy(W))); gx=dFdx(W)/4.; gy=dFdy(W)/6.; vec3 s=vec3(0); float R=0.;
     for(int i=0;i<4;i++)for(int j=0;j<6;j++){
       vec2 z=q+dx*((float(i)+.5)/4.-.5)+dy*((float(j)+.5)/6.-.5); vec4 c=carreau(plan(z)); vec2 v=z+penche*vec2(.012,.016); s+=lin(clamp(c.rgb,0.,1.));      // chaque carreau est posé un peu de travers : le reflet se casse d'un carreau à l'autre
       float net=smoothstep(.45,1.,brillant); vec3 r=reflet(z,v,net);
       float mat=texture(sol,vec2(.5+clamp(v.x,.002,.998)*.5,(2.+clamp(v.y,.002,.996)*.5)/2.5)).g,f=rasant(z)*miroir(); vec3 fort=r*(1.+2.2*smoothstep(.72,.95,lum(r)));      // la fenêtre est bien plus lumineuse que le blanc de l'écran
       R+=(.12+.88*c.a)*mix(mat*mat*.42*brillant+lum(fort)*f*.5,lum(fort)*f,net);
     }
-    o=vec4(ecran(s/24.),sqrt(min(R/48.,1.))); return;
+    o=vec4(ecran(s/24.),sqrt(min(R/48.,1.)));
   }
+#endif
+#ifndef SOL
   p=texture(vide,q).rgb; p.g=max(p.g,(p.r+p.b)*.4975); p.b=min(p.b,max(p.r,p.g)*1.006); float m=etage(sol,2.5,1.,q).g;
   vec4 qui=vec4(0); float passe=1.,douce=1.;                                           // personne : tout le soleil passe
   if(avec){qui=vec4(etage(t,4.,0.,q).rgb,etage(t,4.,1.,q).g); passe=etage(t,4.,2.,q).g; douce=etage(t,4.,3.,q).g*1.2;
@@ -113,11 +129,15 @@ void main(){
     vec3 c=lin(textureLod(pose,vec2(u.x,1.-min(u.y+(max(.64-q.y,0.)+.07)/cadre.y,.98)),6.).rgb); qui.rgb=ecran(doux(lin(qui.rgb)*(1.+smoothstep(.12,.62,q.y)*(.95*c-.24))));
   }
   o=vec4(mix(p,qui.rgb,qui.a),1);
+#endif
 }`;
-const sh = (T, s) => { const x = g.createShader(T); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; }, P = g.createProgram();
-g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nout vec2 u;void main(){vec2 a=vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1);u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0,1);}')); g.attachShader(P, sh(g.FRAGMENT_SHADER, CODE));
-g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(P)); g.useProgram(P);
-const U = new Proxy({}, { get: (o, k) => o[k] ??= g.getUniformLocation(P, k) });
+const sh = (T, s) => { const x = g.createShader(T); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw Error(g.getShaderInfoLog(x)); return x; };
+// deux programmes : poser le carrelage (lourd, à chaque changement), puis afficher (léger, à chaque image)
+const [SOL, VUE] = ['#define SOL\n', ''].map(quoi => {
+  const P = g.createProgram(); g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nout vec2 u;void main(){vec2 a=vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1);u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0,1);}')); g.attachShader(P, sh(g.FRAGMENT_SHADER, CODE.replace('\n', '\n' + quoi)));
+  g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) throw Error(g.getProgramInfoLog(P)); return { P, U: new Proxy({}, { get: (o, k) => o[k] ??= g.getUniformLocation(P, k) }) };
+});
+let U; const prendre = p => { g.useProgram(p.P); U = p.U; }; for (const p of [SOL, VUE]) { prendre(p); g.uniform1i(U.vide, 1); g.uniform1i(U.sol, 2); g.uniform1i(U.pose, 3); g.uniform1i(U.pieces, 5); }
 const charger = (u, reste = 5) => fetch(new URL(u, document.baseURI)).then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).catch(e => { if (!reste) throw e; return new Promise(r => setTimeout(r, 1200)).then(() => charger(u, reste - 1)); });      // une coupure passagère ne laisse pas la page vide
 const texture = (i, image) => {
   g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [a, b] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, a, b);
@@ -126,17 +146,29 @@ const texture = (i, image) => {
   if (i === 1) { g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); }      // un reflet flou lit la pièce en plus petit
 };
 const images = Promise.all([vide, lumiere].map(u => charger(u).then(createImageBitmap)));
-texture(3); const POSE = g.getParameter(g.TEXTURE_BINDING_2D), cible = g.createFramebuffer(); texture(0); g.uniform1i(U.vide, 1); g.uniform1i(U.sol, 2); g.uniform1i(U.pose, 3);
+texture(3); const POSE = g.getParameter(g.TEXTURE_BINDING_2D), cible = g.createFramebuffer(); texture(0);
+
+// de vraies photos de matières, découpées en pièces par machine/matieres.py ; en attendant qu'elles arrivent, le sol est calculé
+const MATIERES = { marbre: { u: marbre, n: 10 }, chene: { u: chene, n: 48 }, terre: { u: terre, n: 30 }, enduit: { u: enduit, n: 16 } }, RIEN = g.createTexture();
+g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D_ARRAY, RIEN); g.texImage3D(g.TEXTURE_2D_ARRAY, 0, g.RGB8, 1, 1, 1, 0, g.RGB, g.UNSIGNED_BYTE, new Uint8Array(4)); g.activeTexture(g.TEXTURE0);
+const matiere = M => M.arrive ??= charger(M.u).then(createImageBitmap).then(b => {
+  const w = b.width, h = b.height / M.n, c = document.createElement('canvas'), d = c.getContext('2d', { willReadFrequently: true }), T = g.createTexture(), fin = g.getExtension('EXT_texture_filter_anisotropic'); c.width = w; c.height = h;
+  g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D_ARRAY, T); g.texStorage3D(g.TEXTURE_2D_ARRAY, 1 + Math.floor(Math.log2(Math.max(w, h))), g.RGB8, w, h, M.n);
+  for (let i = 0; i < M.n; i++) { d.drawImage(b, 0, -i * h); g.texSubImage3D(g.TEXTURE_2D_ARRAY, 0, 0, 0, i, w, h, 1, g.RGB, g.UNSIGNED_BYTE, c); }
+  for (const [a, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR]]) g.texParameteri(g.TEXTURE_2D_ARRAY, a, v); if (fin) g.texParameteri(g.TEXTURE_2D_ARRAY, fin.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  g.generateMipmap(g.TEXTURE_2D_ARRAY); g.activeTexture(g.TEXTURE0); M.T = T; b.close(); SOLS.forEach((s, i) => MATIERES[s[7]] === M && vignette(i));
+}).catch(() => { M.arrive = null; });
 
 // nom, motif, taille du carreau (m), couleurs A et B, joint, brillant
 const SOLS = [
-  ['Damier', 1, .4, '#ece9e2', '#2b2c2f', '#8d8b86', .95], ['Bâtons rompus', 2, .3, '#c08d5a', '#8a5a34', '#3a2616', .55], ['Ciment', 4, .24, '#e9e3d6', '#2f5a78', '#bdb6a8', .74],
-  ['Marbre', 5, .8, '#f1efec', '#8a8d92', '#cfcdc9', 1.15], ['Hexagones', 3, .2, '#e8e4dc', '#b5553a', '#a9a59c', .88], ['Zellige', 6, .12, '#1f6f78', '#0f3f52', '#c9c4b8', 1.1], ['Terre cuite', 0, .3, '#b8643f', '#b8643f', '#d3c4ae', .4],
+  ['Damier', 1, .4, '#ece9e2', '#2b2c2f', '#8d8b86', .95, 'marbre'], ['Bâtons rompus', 2, .3, '#c08d5a', '#8a5a34', '#3a2616', .55, 'chene'], ['Ciment', 4, .24, '#e9e3d6', '#2f5a78', '#bdb6a8', .74, 'enduit'],
+  ['Marbre', 5, .8, '#f1efec', '#8a8d92', '#cfcdc9', 1.15, 'marbre'], ['Hexagones', 3, .2, '#e8e4dc', '#b5553a', '#a9a59c', .88, 'enduit'], ['Zellige', 6, .12, '#1f6f78', '#0f3f52', '#c9c4b8', 1.1], ['Terre cuite', 0, .3, '#b56a49', '#b56a49', '#cbbba4', .4, 'terre'],
 ];
 const TEINTES = ['#ece9e2', '#c9b08a', '#b8643f', '#7d2b2f', '#2f5a78', '#1f6f78', '#77806a', '#2b2c2f'];
 const etat = { sol: 0, taille: 1, tourne: 0, A: null, camera: false, cle: null, teinte: '#7d2b2f' };
 const poser = (mode, s = SOLS[etat.sol], A) => {
   g.uniform1i(U.mode, mode); g.uniform1i(U.motif, s[1]); g.uniform1f(U.taille, s[2] * (mode === 2 ? 1 : etat.taille)); g.uniform1f(U.tourne, mode === 2 ? 0 : etat.tourne); g.uniform3fv(U.A, RVB(A || s[3])); g.uniform3fv(U.B, RVB(s[4])); g.uniform3fv(U.J, RVB(s[5])); g.uniform1f(U.brillant, s[6]);
+  const M = MATIERES[s[7]]; g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D_ARRAY, M?.T || RIEN); g.activeTexture(g.TEXTURE0); g.uniform1f(U.couches, M?.T ? M.n : 0);
 };
 const tracer = (w, h) => { g.viewport(0, cv.height - h, w, h); g.drawArrays(g.TRIANGLES, 0, 3); };
 
@@ -145,19 +177,20 @@ const video = Object.assign(document.createElement('video'), { muted: true, loop
 const lancer = () => { if (video.paused && !document.hidden) video.play().catch(() => {}); };      // Safari refuse avant que la vidéo soit prête, et un téléphone en économie d'énergie attend un toucher
 video.preload = 'auto'; video.addEventListener('canplay', lancer, { once: true }); for (const e of ['touchend', 'click']) addEventListener(e, lancer);
 let essais = 5; video.onerror = () => { if (essais--) setTimeout(() => { video.load(); lancer(); }, 1200); };
-let prete = -1, voir = [1, 1], posee, vue = null;      // vue : l'instant de la dernière image arrivée ; l'envoyer une seule fois évite la moitié du travail
+let prete = -1, voir = [1, 1], posee, dessine, vue = null;      // vue : l'instant de la dernière image arrivée ; l'envoyer une seule fois évite la moitié du travail
 const guetter = () => video.requestVideoFrameCallback?.((_, m) => { vue = m.mediaTime; guetter(); }); guetter();
 const image = (v = etat.camera ? camera : video) => { const la = v.readyState === undefined || v.readyState > 1;      // la vidéo n'est pas encore là : la pièce est vide, mais le sol se choisit déjà
      // v : le film de présentation donne ses propres images
   const r = Math.min(devicePixelRatio, 2) * Math.min(1, 1600 / innerWidth), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const f = (w / h) / (etat.camera && la ? v.videoWidth / v.videoHeight : 16 / 9); voir = [Math.min(1, f), Math.min(1, 1 / f)];
-  const t = v === video && !v.paused && vue !== null ? vue : v.currentTime; if (la && prete !== t) { prete = t; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); } g.uniform1i(U.avec, la); if (!etat.camera && la) g.uniform2fv(U.appui, appuis[Math.round(v.image ?? t * 24) % appuis.length]);
-  g.uniform2fv(U.cadre, voir); const cle = [w, h, etat.sol, etat.taille, etat.tourne, etat.A].join();
+  const t = v === video && !v.paused && vue !== null ? vue : v.currentTime; if (la && prete !== t) { prete = t; g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v); } prendre(VUE); g.uniform1i(U.avec, la); if (!etat.camera && la) g.uniform2fv(U.appui, appuis[Math.round(v.image ?? t * 24) % appuis.length]);
+  g.uniform2fv(U.cadre, voir); const cle = [w, h, etat.sol, etat.taille, etat.tourne, etat.A, !!MATIERES[SOLS[etat.sol][7]]?.T].join();
+  const tout = [cle, etat.camera, etat.cle, etat.teinte, la, t].join(); if (tout === dessine && (v === video || v === camera)) return; dessine = tout;      // rien n'a changé : rien à refaire
   if (!etat.camera && cle !== posee) {
-    posee = cle; g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, POSE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, null);
+    posee = cle; prendre(SOL); g.uniform2fv(U.cadre, voir); g.activeTexture(g.TEXTURE4); g.bindTexture(g.TEXTURE_2D, POSE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, null);
     g.bindFramebuffer(g.FRAMEBUFFER, cible); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, POSE, 0); poser(3, SOLS[etat.sol], etat.A); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST);
     for (let y = 0; y < h; y += 48) { g.scissor(0, y, w, 48); g.drawArrays(g.TRIANGLES, 0, 3); g.flush(); }      // par bandes : un seul grand dessin bloque une carte graphique modeste
-    g.disable(g.SCISSOR_TEST); g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, POSE); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0);
+    g.disable(g.SCISSOR_TEST); g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, POSE); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.activeTexture(g.TEXTURE0); prendre(VUE);
   }
   poser(etat.camera ? 1 : 0, SOLS[etat.sol], etat.camera ? etat.teinte : etat.A); g.uniform3fv(U.cle, etat.cle || [.5, .5, .5]); tracer(w, h);
 };
@@ -165,7 +198,8 @@ const boucle = () => { image(); requestAnimationFrame(boucle); };
 
 // ---------- commandes ----------
 const montrer = () => { document.body.classList.toggle('camera', etat.camera); $('#sols').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', i === etat.sol)); $('#teintes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.value === (etat.camera ? etat.teinte : etat.A || SOLS[etat.sol][3]))); $('#aide').textContent = !etat.camera ? '' : etat.cle ? 'Choisis une couleur, ou touche autre chose.' : 'Touche un objet de couleur vive.'; };
-SOLS.forEach((s, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 128; cv.width = cv.height = 128; poser(2, s); g.uniform2f(U.cadre, s[2] * 3.2, s[2] * 3.2); tracer(128, 128); c.getContext('2d').drawImage(cv, 0, 0); b.append(c, s[0]); b.onclick = () => { etat.sol = i; etat.A = null; montrer(); }; $('#sols').append(b); });
+const vignette = i => { const s = SOLS[i], c = $('#sols').children[i].firstChild, [w, h] = [cv.width, cv.height]; cv.width = cv.height = 128; dessine = null; prendre(SOL); poser(2, s); g.uniform2f(U.cadre, s[2] * 3.2, s[2] * 3.2); tracer(128, 128); c.getContext('2d').drawImage(cv, 0, 0); cv.width = w; cv.height = h; };
+SOLS.forEach((s, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); c.width = c.height = 128; b.append(c, s[0]); b.onclick = () => { etat.sol = i; etat.A = null; if (s[7]) matiere(MATIERES[s[7]]); montrer(); }; $('#sols').append(b); vignette(i); });
 TEINTES.forEach(t => { const b = document.createElement('button'); b.value = t; b.className = 'teinte'; b.style.setProperty('--c', t); b.setAttribute('aria-label', 'Couleur ' + t); b.onclick = () => { if (etat.camera) etat.teinte = t; else etat.A = t; montrer(); }; $('#teintes').append(b); });
 $('#taille').oninput = e => { etat.taille = +e.target.value; }; $('#tourne').oninput = e => { etat.tourne = e.target.value * Math.PI / 180; };
 const arreter = () => { camera.srcObject?.getTracks().forEach(t => t.stop()); camera.srcObject = null; };
@@ -182,4 +216,5 @@ cv.onclick = e => {      // la couleur touchée : moyenne d'un petit carré de l
 document.addEventListener('visibilitychange', () => document.hidden ? video.pause() : lancer());
 montrer();      // les boutons d'abord, puis la pièce, puis la vidéo : chacun a toute la connexion pour lui
 for (const [i, b] of (await images).entries()) texture(i + 1, b); g.activeTexture(g.TEXTURE0); video.src = new URL(film, document.baseURI).href;
-lancer(); boucle(); window.direct = { etat, image, video, montrer, SOLS }; window.pret = true;
+lancer(); boucle(); const pretes = (async () => { for (const M of Object.values(MATIERES)) await matiere(M); })();      // l'une après l'autre, sans gêner la vidéo
+window.direct = { etat, image, video, montrer, SOLS, pretes, manque: () => Object.values(MATIERES).filter(M => !M.T).length }; window.pret = true;

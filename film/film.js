@@ -5,6 +5,7 @@ const M = '/boutique/media/', I = '/film/images/', n4 = i => String(i).padStart(
 const T = Object.fromEntries(await Promise.all(['sweat', 'baskets', 'sac'].map(async k => [k, await (await fetch(`${M}tours/${k}/tour.json`)).json()])));
 const TEINTES = ['#0d7a5f', '#c48a10', '#24304f', '#a03f2a', '#a8abb0', '#77806a', '#26262a'], CUIR = ['#a8452f', '#2c3a63', '#c48a10', '#1d6b5d', '#a8abb0', '#2b2b2f'];
 while (!document.querySelector('iframe').contentWindow.direct) await new Promise(r => setTimeout(r, 100));
+await document.querySelector('iframe').contentWindow.direct.pretes; if (document.querySelector('iframe').contentWindow.direct.manque()) throw Error('il manque une matière');
 document.querySelector('iframe').contentWindow.requestAnimationFrame = () => 0;      // la page du sol ne dessine plus que sur demande
 await document.fonts.load('700 100px Titre'); await document.fonts.load('40px Texte');
 

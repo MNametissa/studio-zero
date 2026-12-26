@@ -70,9 +70,19 @@ floor = tile × (soft light + sun × what the man lets through) + reflection
 
 A flat pattern looks like wallpaper. Three things turn it into tiling: a **mirror** (the window, the chair and his legs reflect in it, more so at a grazing angle), **thickness** (hollow joints, rounded edges that catch the light) and **laying** (each tile leans a little, so the reflection breaks at the joints). Seven floors, any colour, size and angle: [try it](https://3dstudio.byarkx.com/direct/).
 
+The oak, marble, terracotta and cement plaster are **real photographs**, cut into planks and slabs by [`matieres.py`](machine/matieres.py): each tile draws one at random. The zellige is computed, for lack of a good enough free photograph.
+
 **Your camera** works too: touch a brightly coloured object and pick another colour. Nothing is prepared there, and the picture never leaves your device. It works best on one vivid object in even light.
 
 This room is an example, not a general tool: the skirting boards, the furniture legs and the perspective were read by hand on this one picture.
+
+## Lipstick, live
+
+<img src="docs/img/levres.webp" alt="The same mouth, bare then in rose, red, burgundy and brown; creases, highlights and teeth do not change">
+
+Same rule: the colour of the lips is replaced, their light stays. A model finds the outline of the mouth in every frame, on the device; nothing is sent. Eight shades, from matte to glossy, on the example, your camera or a photo: [try it](https://3dstudio.byarkx.com/levres/).
+
+On the simulated camera used in the tests (the example, moving), the colour drifts by at most 2% of the width of the mouth, at 26 frames per second on a laptop with no dedicated graphics card. A hand or a glass in front of the mouth would be painted too.
 
 ## The parts that were hard
 
@@ -162,6 +172,7 @@ python machine/studio.py tour sac my_bag.mp4 0.5,0.7 --angle
 - `boutique/src/`: the shop
 - `boutique/media/`: the processed images and clips
 - `direct/`: the live floor and camera page
+- `levres/`: the live lipstick page
 - `film/`: the presentation film, rendered frame by frame from the files of this repository (`npm run film`)
 - `site/`: builds the whole site into `public/`
 - `exemples/`: a source photo and a source video
@@ -173,7 +184,7 @@ Each processed image stacks three pictures: everything else, the outline, the fa
 
 Ideas, not built yet. The rule is the same each time: separate the light from the colour, then change only the colour.
 
-- **Lipstick, nails, hair:** on your own camera, with a face or hand tracker to find the area.
+- **Nails, hair:** on your own camera, like the lipstick, with a hand or head tracker.
 - **Walls, façades, curtains, sofas:** one filmed room, every fabric and paint in the catalogue.
 - **Cars and bikes:** one turntable shot per model; the reflections stay in *everything else*.
 - **Motion design:** a real filmed gesture where colour, pattern and floor follow the edit.
@@ -191,6 +202,8 @@ Ideas, not built yet. The rule is the same each time: separate the light from th
 ## Licences
 
 - Code: [MIT](LICENSE).
-- Demo images and videos (`boutique/media`, `direct/media`, `exemples`, `docs`): made with AI models, supplied so that you can try the project. Replace them with your own products.
+- Demo images and videos (`boutique/media`, `direct/media`, `levres/media`, `exemples`, `docs`), except the materials below: made with AI models, supplied so that you can try the project. Replace them with your own products.
+- Floor materials: [Poly Haven](https://polyhaven.com) (oak_veneer_01, terracotta_floor_tiles, clay_plaster), CC0; marble by Titus Tscharntke, “Marble blocks” and “Marble blocks pattern” on Wikimedia Commons, public domain.
+- Face tracking: [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache 2.0 ([text](licences/mediapipe-APACHE-2.0.txt)).
 - Fonts: Philosopher and Jost, SIL Open Font License ([texts](licences)).
 - Tracking: [EdgeTAM](https://github.com/facebookresearch/EdgeTAM), Apache 2.0, downloaded separately.

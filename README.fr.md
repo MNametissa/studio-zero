@@ -70,9 +70,19 @@ sol = carreau × (lumière douce + soleil × ce que l'homme laisse passer) + ref
 
 Un motif plat ressemble à du papier peint. Trois choses en font un carrelage : le **miroir** (la fenêtre, le fauteuil et les jambes s'y reflètent, surtout de biais), l'**épaisseur** (joints creux, bords arrondis qui accrochent la lumière) et la **pose** (chaque carreau penche un peu, donc le reflet se casse au joint). Sept sols, toutes les couleurs, tailles et angles : [essayer](https://3dstudio.byarkx.com/direct/).
 
+Le chêne, le marbre, la terre cuite et l'enduit du ciment sont de **vraies photos**, découpées en lames et en dalles par [`matieres.py`](machine/matieres.py) : chaque carreau en tire une au hasard. Le zellige, lui, est calculé, faute de photo libre assez bonne.
+
 **Ta caméra** marche aussi : toucher un objet de couleur vive, puis choisir une autre couleur. Là, rien n'est préparé, et l'image ne quitte jamais l'appareil. Le résultat est meilleur sur un seul objet vif, sous une lumière régulière.
 
 Cette pièce est un exemple, pas un outil général : les plinthes, les pieds des meubles et la perspective ont été relevés à la main sur cette image.
+
+## Rouge à lèvres, en direct
+
+<img src="docs/img/levres.webp" alt="La même bouche, sans maquillage puis en rose, rouge, bordeaux et brun ; les plis, les reflets et les dents ne changent pas">
+
+Même règle : la couleur des lèvres est remplacée, leur lumière reste. Un modèle repère le contour de la bouche à chaque image, sur l'appareil ; rien n'est envoyé. Huit teintes, du mat au brillant, sur l'exemple, sur sa caméra ou sur une photo : [essayer](https://3dstudio.byarkx.com/levres/).
+
+Sur la caméra imitée des essais (l'exemple qui bouge), le rouge s'écarte au plus de 2 % de la largeur de la bouche, à 26 images par seconde sur un portable sans carte graphique dédiée. Une main ou un verre devant la bouche serait maquillé aussi.
 
 ## Ce qui a été difficile
 
@@ -157,7 +167,7 @@ python machine/studio.py tour sac mon_sac.mp4 0.5,0.7 --angle
 
 Des idées, pas encore construites. La règle reste la même : séparer la lumière de la couleur, puis ne changer que la couleur.
 
-- **Rouge à lèvres, ongles, cheveux :** sur sa propre caméra, avec un suivi du visage ou de la main pour trouver la zone.
+- **Ongles, cheveux :** sur sa propre caméra, comme le rouge à lèvres, avec un suivi de la main ou de la tête.
 - **Murs, façades, rideaux, canapés :** une pièce filmée, tous les tissus et toutes les peintures du catalogue.
 - **Voitures et vélos :** un tour filmé par modèle ; les reflets restent dans le *reste*.
 - **Motion design :** un vrai geste filmé, dont la couleur, le motif et le sol suivent le montage.
@@ -175,6 +185,8 @@ Des idées, pas encore construites. La règle reste la même : séparer la lumi�
 ## Licences
 
 - Code : [MIT](LICENSE).
-- Images et vidéos de démonstration (`boutique/media`, `direct/media`, `exemples`, `docs`) : faites avec des modèles d'IA, fournies pour essayer le projet. À remplacer par ses propres articles.
+- Images et vidéos de démonstration (`boutique/media`, `direct/media`, `levres/media`, `exemples`, `docs`), sauf les matières ci-dessous : faites avec des modèles d'IA, fournies pour essayer le projet. À remplacer par ses propres articles.
+- Matières des sols : [Poly Haven](https://polyhaven.com) (oak_veneer_01, terracotta_floor_tiles, clay_plaster), CC0 ; marbre de Titus Tscharntke, « Marble blocks » et « Marble blocks pattern » sur Wikimedia Commons, domaine public.
+- Repérage du visage : [MediaPipe](https://github.com/google-ai-edge/mediapipe), Apache 2.0 ([texte](licences/mediapipe-APACHE-2.0.txt)).
 - Polices : Philosopher et Jost, SIL Open Font License ([textes](licences)).
 - Suivi : [EdgeTAM](https://github.com/facebookresearch/EdgeTAM), Apache 2.0, téléchargé à part.

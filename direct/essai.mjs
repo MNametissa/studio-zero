@@ -15,7 +15,7 @@ const vue = x => dossier && p.screenshot({ path: `${dossier}/${x}.png` });
 // pixels lus dans l'image affichée, x et y en fraction
 const pixel = (x, y) => p.evaluate((x, y) => { const c = document.querySelector('#vue'), k = document.createElement('canvas'), d = k.getContext('2d'); k.width = k.height = 1; d.drawImage(c, c.width * x - 8, c.height * y - 8, 16, 16, 0, 0, 1, 1); return [...d.getImageData(0, 0, 1, 1).data].slice(0, 3); }, x, y);
 
-await p.setViewport({ width: 1440, height: 810 }); await p.goto(s.url + 'direct/'); await p.waitForFunction('window.pret', { timeout: 30000 }); await w(1000);
+await p.setViewport({ width: 1440, height: 810 }); await p.goto(s.url + 'direct/'); await p.waitForFunction('window.pret', { timeout: 30000 }); assert.equal(await p.evaluate(() => window.direct.pretes.then(() => window.direct.manque())), 0, 'une matière n’est pas arrivée'); await w(1000);
 const ips = await p.evaluate(() => new Promise(r => { let n = 0, t = performance.now(); (function f() { n++; performance.now() - t < 3000 ? requestAnimationFrame(f) : r(n / 3); })(); })); console.log('images/s', ips.toFixed(1)); assert(ips > 15, 'trop lent');
 for (const x of (opt('vues') || '0:0,0:1.4,1:0.7,2:2,3:3.2,4:2.6,5:2.6,6:1').split(',')) {
   const [i, t] = x.split(':').map(Number);
