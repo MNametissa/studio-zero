@@ -84,6 +84,17 @@ Same rule: the colour of the lips is replaced, their light stays. A model finds 
 
 On the simulated camera used in the tests (the example, moving), the colour drifts by at most 2% of the width of the mouth, at 26 frames per second on a laptop with no dedicated graphics card. A hand or a glass in front of the mouth would be painted too, and in full profile the face is no longer found: the lipstick goes away.
 
+## In your own page
+
+The turning article also comes as a 10 KB file with no dependency, to paste into any page: [try it](https://3dstudio.byarkx.com/module/).
+
+```html
+<script type="module" src="tour.js"></script>
+<tour-couleur article="tours/bag/" couleur="#b07a48" tourne><img src="bag.jpg" alt="Bag"></tour-couleur>
+```
+
+`article` is the folder of the turn, `couleur` the colour (change the attribute and the article changes), `tourne` makes it turn by itself. The image inside stays visible if the turn cannot start. `npm run build` writes the file to `public/module/tour.js`. Host the turn on the same site as the page, or allow it with CORS.
+
 ## The parts that were hard
 
 The formula fits on one line. Getting a clean picture took the rest of the work.
@@ -173,6 +184,7 @@ python machine/studio.py tour sac my_bag.mp4 0.5,0.7 --angle
 - `boutique/media/`: the processed images and clips
 - `direct/`: the live floor and camera page
 - `levres/`: the live lipstick page
+- `module/`: the turning article, to paste into any page
 - `film/`: the presentation film, rendered frame by frame from the files of this repository (`npm run film`)
 - `site/`: builds the whole site into `public/`
 - `exemples/`: a source photo and a source video

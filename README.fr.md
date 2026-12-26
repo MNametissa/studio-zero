@@ -84,6 +84,17 @@ Même règle : la couleur des lèvres est remplacée, leur lumière reste. Un mo
 
 Sur la caméra imitée des essais (l'exemple qui bouge), le rouge s'écarte au plus de 2 % de la largeur de la bouche, à 26 images par seconde sur un portable sans carte graphique dédiée. Une main ou un verre devant la bouche serait maquillé aussi, et en plein profil le visage n'est plus trouvé : le rouge disparaît.
 
+## Dans ta propre page
+
+L'article qui tourne existe aussi en un fichier de 10 Ko, sans dépendance, à coller dans n'importe quelle page : [essayer](https://3dstudio.byarkx.com/module/).
+
+```html
+<script type="module" src="tour.js"></script>
+<tour-couleur article="tours/sac/" couleur="#b07a48" tourne><img src="sac.jpg" alt="Sac"></tour-couleur>
+```
+
+`article` est le dossier du tour, `couleur` la couleur (on change l'attribut, l'article change), `tourne` le fait tourner seul. L'image placée dedans reste visible si le tour ne peut pas se lancer. `npm run build` écrit le fichier dans `public/module/tour.js`. Le tour doit être sur le même site que la page, ou autorisé par CORS.
+
 ## Ce qui a été difficile
 
 La formule tient en une ligne. Obtenir une image nette a demandé tout le reste du travail.

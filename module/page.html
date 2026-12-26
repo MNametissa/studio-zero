@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Un article filmé une fois, qui tourne et change de couleur dans n'importe quelle page web.">
+<link rel="icon" href="data:,">
+<title>Studio Zero, le tour à coller dans ta page</title>
+<style>/*POLICES*/
+:root{--noir:#0b0b0c;--gris:#5e6064}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse 60% 55% at 50% 48%,#fbfbfc,transparent 70%) fixed,#e3e4e6;color:var(--noir);font:400 17px/1.45 Texte,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}a{color:inherit}:focus-visible{outline:2px solid var(--noir);outline-offset:3px;border-radius:10px}
+header,main{width:min(1280px,100% - 32px);margin:auto}header{padding:20px 0}header a{font:700 24px/1 Titre,serif;text-decoration:none}
+h1{font:700 clamp(34px,5vw,64px)/1.04 Titre,serif;margin:12px 0 10px;text-wrap:balance}main>p{max-width:60ch;color:var(--gris)}
+.articles{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:20px 0 56px;align-items:end}article{min-width:0}
+.teintes{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:10px}.teinte{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.teinte::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14)}.teinte[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--noir)}
+.libre{display:flex;align-items:center;gap:8px;min-height:44px;padding-left:8px}.libre input{width:44px;height:32px;padding:0;border:0;background:none;cursor:pointer}
+h2{font:700 30px/1.1 Titre,serif;margin-bottom:12px}pre{overflow-x:auto;background:#fbfbfc;border-radius:18px;padding:20px;margin:18px 0;font:14px/1.6 ui-monospace,monospace}main>p:last-child{padding-bottom:64px}
+@media(max-width:800px){.articles{grid-template-columns:1fr;gap:48px}}
+</style>
+<script type="module" src="tour.js"></script>
+</head>
+<body>
+<header><a href="../">Studio Zero</a></header>
+<main>
+<h1>Un seul tour filmé, dans ta page.</h1>
+<p>Glisse pour tourner, touche pour agrandir, choisis une couleur. Chaque article n’a été filmé qu’une fois.</p>
+<div class="articles">
+<article data-c="#0f6a48 #b07a48 #6b2430 #2a3550 #2a2727"><tour-couleur article="../boutique/media/tours/sac/" couleur="#b07a48" tourne aria-label="Sac, tour complet. Flèches pour tourner, Entrée pour agrandir."></tour-couleur></article>
+<article data-c="#0d7a5f #c48a10 #24304f #a03f2a #a8abb0"><tour-couleur article="../boutique/media/tours/sweat/" couleur="#24304f" tourne aria-label="Sweat porté, tour complet. Flèches pour tourner, Entrée pour agrandir."></tour-couleur></article>
+<article data-c="#1d6b5d #2c3a63 #a8452f #c48a10 #2b2b2f"><tour-couleur article="../boutique/media/tours/baskets/" couleur="#a8452f" tourne aria-label="Baskets, tour complet. Flèches pour tourner, Entrée pour agrandir."></tour-couleur></article>
+</div>
+<h2>Deux lignes à coller</h2>
+<pre tabindex="0"><code>&lt;script type="module" src="tour.js"&gt;&lt;/script&gt;
+&lt;tour-couleur article="tours/sac/" couleur="#b07a48" tourne&gt;&lt;img src="sac.jpg" alt="Sac"&gt;&lt;/tour-couleur&gt;</code></pre>
+<p>Pour changer la couleur, change l’attribut <code>couleur</code>. L’image reste affichée si le tour ne peut pas se lancer. <a href="https://github.com/MNametissa/studio-zero#readme">Préparer son propre article</a></p>
+</main>
+<script>
+for (const a of document.querySelectorAll('article')) {
+  const t = a.querySelector('tour-couleur'), d = document.createElement('div'); d.className = 'teintes';
+  const mettre = (c, b) => { t.setAttribute('couleur', c); for (const x of d.querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); };
+  for (const c of a.dataset.c.split(' ')) { const b = document.createElement('button'); b.className = 'teinte'; b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Couleur ' + c); b.setAttribute('aria-pressed', c === t.getAttribute('couleur')); b.onclick = () => mettre(c, b); d.append(b); }
+  const l = document.createElement('label'); l.className = 'libre'; l.innerHTML = 'La tienne <input type="color">'; l.firstElementChild.value = t.getAttribute('couleur'); l.firstElementChild.oninput = e => mettre(e.target.value); d.append(l); a.append(d);
+}
+</script>
+</body>
+</html>

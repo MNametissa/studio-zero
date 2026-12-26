@@ -10,7 +10,7 @@
     "single": "node boutique/construire.mjs --seul",
     "serve": "node serveur.mjs",
     "film": "node film/rendre.mjs",
-    "test": "node boutique/essai.mjs && node direct/essai.mjs && node levres/essai.mjs"
+    "test": "node boutique/essai.mjs && node direct/essai.mjs && node levres/essai.mjs && node module/essai.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
