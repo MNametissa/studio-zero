@@ -8,6 +8,7 @@ const calme = matchMedia('(prefers-reduced-motion: reduce)'), mod = (a, n) => ((
 const prendre = async (u, signal, quoi) => { for (let i = 0; ; i++) try { const r = await fetch(u, { signal }); if (!r.ok) throw Error(`${r.status} ${u}`); return await r[quoi](); } catch (e) { if (i > 3 || signal.aborted) throw e; await new Promise(r => setTimeout(r, 600 * 2 ** i)); } };
 const STYLE = ':host{display:block;position:relative;min-width:0;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}:host([hidden]){display:none}canvas{position:absolute;inset:0;width:100%;height:100%}::slotted(img){display:block;width:100%;height:100%;object-fit:contain}.pret slot{display:none}';
 let surfaces = 0;      // un navigateur n'accepte qu'une quinzaine de surfaces graphiques : au-delà de quatre tours, les suivants s'en partagent une
+let chacun = Promise.resolve();      // une vue sur quatre pour tous, puis les articles se complètent l'un après l'autre : le premier tourne bien plus tôt sur une ligne lente
 
 customElements.define('tour-couleur', class extends HTMLElement {
   static observedAttributes = ['couleur'];
@@ -28,7 +29,8 @@ customElements.define('tour-couleur', class extends HTMLElement {
       let avant = performance.now(); const boucle = t => { if (signal.aborted) return; requestAnimationFrame(boucle); const dt = Math.min(.05, Math.max(0, t - avant) / 1000); avant = t; if (this.#vu) this.#avancer(dt); }; requestAnimationFrame(boucle);
       // une vue sur seize, puis sur huit… : l'article se tourne dès les premières secondes, et devient fluide ensuite
       const file = new Set(); for (let p = 16; p >= 1; p /= 2) for (let i = p; i < T.n; i += p) file.add(i);
-      const F = [...file], suite = async () => { while (F.length) await petite(F.shift()); }; await Promise.all([suite(), suite(), suite(), suite()]); this.#libre ||= this.hasAttribute('tourne') && !calme.matches && !this.touche; this.complet = true; this.dispatchEvent(new Event('complet'));
+      const F = [...file], charger = async L => { const suite = async () => { while (L.length) await petite(L.shift()); }; await Promise.all([suite(), suite(), suite(), suite()]); };
+      await charger(F.splice(0, Math.ceil(T.n / 4))); const mien = chacun.then(() => signal.aborted || charger(F)); chacun = mien.catch(() => {}); await mien; if (signal.aborted) return; this.#libre ||= this.hasAttribute('tourne') && !calme.matches && !this.touche; this.complet = true; this.dispatchEvent(new Event('complet'));
     } catch (e) { if (!signal.aborted) { console.error('tour-couleur :', e); this.dispatchEvent(new Event('error')); } }
   }
   disconnectedCallback() { this.#moi.abort(); if (this.#propre) { const p = this.#propre; this.#propre = null; surfaces--; p.rendre(); } this.#cle = null; this.complet = false; }
