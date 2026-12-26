@@ -29,8 +29,8 @@ customElements.define('tour-couleur', class extends HTMLElement {
       let avant = performance.now(); const boucle = t => { if (signal.aborted) return; requestAnimationFrame(boucle); const dt = Math.min(.05, Math.max(0, t - avant) / 1000); avant = t; if (this.#vu) this.#avancer(dt); }; requestAnimationFrame(boucle);
       // une vue sur seize, puis sur huit… : l'article se tourne dès les premières secondes, et devient fluide ensuite
       const file = new Set(); for (let p = 16; p >= 1; p /= 2) for (let i = p; i < T.n; i += p) file.add(i);
-      const F = [...file], charger = async L => { const suite = async () => { while (L.length) await petite(L.shift()); }; await Promise.all([suite(), suite(), suite(), suite()]); };
-      await charger(F.splice(0, Math.ceil(T.n / 4))); const mien = chacun.then(() => signal.aborted || charger(F)); chacun = mien.catch(() => {}); await mien; if (signal.aborted) return; this.#libre ||= this.hasAttribute('tourne') && !calme.matches && !this.touche; this.complet = true; this.dispatchEvent(new Event('complet'));
+      const F = [...file], charger = async (L, n) => { const suite = async () => { while (L.length) await petite(L.shift()); }; await Promise.all(Array.from({ length: n }, suite)); };
+      await charger(F.splice(0, Math.ceil(T.n / 4)), 4); const mien = chacun.then(() => signal.aborted || charger(F, 12)); chacun = mien.catch(() => {}); await mien; if (signal.aborted) return; this.#libre ||= this.hasAttribute('tourne') && !calme.matches && !this.touche; this.complet = true; this.dispatchEvent(new Event('complet'));
     } catch (e) { if (!signal.aborted) { console.error('tour-couleur :', e); this.dispatchEvent(new Event('error')); } }
   }
   disconnectedCallback() { this.#moi.abort(); if (this.#propre) { const p = this.#propre; this.#propre = null; surfaces--; p.rendre(); } this.#cle = null; this.complet = false; }
