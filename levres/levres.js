@@ -48,8 +48,9 @@ const preparer = () => {      // dessine le masque dans une petite boîte autour
   d.fillStyle = '#000'; d.fillRect(0, 0, 512, 320); d.fillStyle = '#fff'; d.beginPath(); contour(dehors, B); contour(dedans, B); d.fill('evenodd');
   g.activeTexture(g.TEXTURE1); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, calque); g.activeTexture(g.TEXTURE0); g.uniform4fv(U.boite, B);
   k.drawImage(source, B[0] * largeur, B[1] * hauteur, B[2] * largeur, B[3] * hauteur, 0, 0, 32, 20); const I = k.getImageData(0, 0, 32, 20).data; k.drawImage(calque, 0, 0, 32, 20); const M = k.getImageData(0, 0, 32, 20).data;
-  let s = 0, n = 0, peau = 0, a = 0; for (let i = 0; i < I.length; i += 4) { const y = .2126 * (I[i] / 255) ** 2.2 + .7152 * (I[i + 1] / 255) ** 2.2 + .0722 * (I[i + 2] / 255) ** 2.2, m = M[i] / 255; s += y * m; n += m; if (m < .05) { peau += y; a++; } }
-  if (n < 1) return; const x = Math.max(s / n, .008), v = Math.min(1.15, Math.max(.42, .42 + 1.6 * peau / Math.max(a, 1))), f = moyenne === null || etat.mode !== 'camera' ? 1 : .25; moyenne = (moyenne ?? x) * (1 - f) + x * f; jour = jour * (1 - f) + v * f;      // lissé d'une image à l'autre : la teinte ne clignote pas
+  let s = 0, n = 0, peau = 0, a = 0; for (let i = 0; i < I.length; i += 4) { const y = .2126 * (I[i] / 255) ** 2.2 + .7152 * (I[i + 1] / 255) ** 2.2 + .0722 * (I[i + 2] / 255) ** 2.2, m = M[i] / 255, H = Math.max(I[i], I[i + 1], I[i + 2], 1), vif = Math.min(1, .02 + Math.max(0, (H - Math.min(I[i], I[i + 1], I[i + 2])) / H - .15) * 8); s += y * m * vif; n += m * vif; if (m < .05) { peau += y; a++; } }
+  if (n < .1) return;      // vif : ni les dents ni le fond ne comptent dans la clarté des lèvres
+  const x = Math.max(s / n, .008), v = .12 + 1.05 * (1 - Math.exp(-5.2 * peau / Math.max(a, 1))), f = moyenne === null || etat.mode !== 'camera' ? 1 : .25; moyenne = (moyenne ?? x) * (1 - f) + x * f; jour = jour * (1 - f) + v * f;      // lissé d'une image à l'autre : la teinte ne clignote pas
 };
 const lisser = (A, N) => {      // immobile : très lissé ; en mouvement : presque pas, pour ne pas traîner
   if (!A) return N; const l = Math.hypot(N.dehors[0][0] - N.dehors[10][0], N.dehors[0][1] - N.dehors[10][1]), v = N.dehors.reduce((s, p, i) => s + Math.hypot(p[0] - A.dehors[i][0], p[1] - A.dehors[i][1]), 0) / 20 / l, f = Math.min(1, .35 + v * 14), m = (a, b) => b.map((p, i) => [a[i][0] + (p[0] - a[i][0]) * f, a[i][1] + (p[1] - a[i][1]) * f]);
@@ -84,7 +85,7 @@ const montrerExemple = async () => { arreter(); const i = await photo; changer('
 let derniere = -1, perdu = 0, vues = 0, demande = 0; const suivre = (R, moi) => {
   if (moi !== demande) return; requestAnimationFrame(() => suivre(R, moi)); if (camera.readyState < 2 || camera.currentTime === derniere) return; derniere = camera.currentTime; vues++;
   if (fige.width !== camera.videoWidth || fige.height !== camera.videoHeight) { fige.width = camera.videoWidth; fige.height = camera.videoHeight; } fg.drawImage(camera, 0, 0);      // la caméra avance pendant le calcul : on repère et on peint la même image
-  const N = trouver(R, fige); if (N) { etat.levres = lisser(perdu > 3 ? null : etat.levres, N); etat.visage = true; perdu = 0; aide(''); } else if (++perdu > 3) { etat.visage = false; if (perdu > 20) aide('Place ton visage face à la caméra.'); }
+  const N = trouver(R, fige); if (N) { etat.levres = lisser(perdu ? null : etat.levres, N); etat.visage = true; perdu = 0; aide(''); } else { etat.visage = false; if (++perdu > 20) aide('Place ton visage face à la caméra.'); }
   poser(fige, fige.width, fige.height);
 };
 $('#exemple').onclick = () => { demande++; montrerExemple(); };

@@ -82,7 +82,7 @@ Cette pièce est un exemple, pas un outil général : les plinthes, les pieds de
 
 Même règle : la couleur des lèvres est remplacée, leur lumière reste. Un modèle repère le contour de la bouche à chaque image, sur l'appareil ; rien n'est envoyé. Huit teintes, du mat au brillant, sur l'exemple, sur sa caméra ou sur une photo : [essayer](https://3dstudio.byarkx.com/levres/).
 
-Sur la caméra imitée des essais (l'exemple qui bouge), le rouge s'écarte au plus de 2 % de la largeur de la bouche, à 26 images par seconde sur un portable sans carte graphique dédiée. Une main ou un verre devant la bouche serait maquillé aussi.
+Sur la caméra imitée des essais (l'exemple qui bouge), le rouge s'écarte au plus de 2 % de la largeur de la bouche, à 26 images par seconde sur un portable sans carte graphique dédiée. Une main ou un verre devant la bouche serait maquillé aussi, et en plein profil le visage n'est plus trouvé : le rouge disparaît.
 
 ## Ce qui a été difficile
 

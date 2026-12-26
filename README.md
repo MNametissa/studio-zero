@@ -82,7 +82,7 @@ This room is an example, not a general tool: the skirting boards, the furniture 
 
 Same rule: the colour of the lips is replaced, their light stays. A model finds the outline of the mouth in every frame, on the device; nothing is sent. Eight shades, from matte to glossy, on the example, your camera or a photo: [try it](https://3dstudio.byarkx.com/levres/).
 
-On the simulated camera used in the tests (the example, moving), the colour drifts by at most 2% of the width of the mouth, at 26 frames per second on a laptop with no dedicated graphics card. A hand or a glass in front of the mouth would be painted too.
+On the simulated camera used in the tests (the example, moving), the colour drifts by at most 2% of the width of the mouth, at 26 frames per second on a laptop with no dedicated graphics card. A hand or a glass in front of the mouth would be painted too, and in full profile the face is no longer found: the lipstick goes away.
 
 ## The parts that were hard
 
